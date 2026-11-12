@@ -8,7 +8,7 @@ export function AppMain({ children }: { children: ReactNode }) {
   const path = usePathname();
   // Com um modal aberto a URL já é a do formulário (ex.: /lancamentos/5), mas a tela de trás não mudou: mantém a largura dela.
   const inModal = useSelectedLayoutSegments("modal")[1]?.startsWith("(...)") ?? false;
-  const isWide = path === "/" || path === "/lancamentos" || path === "/relatorios" || path === "/agenda" || path === "/contas" || path === "/categorias" || path === "/revisao";
+  const isWide = path === "/" || path === "/lancamentos" || path === "/relatorios" || path === "/agenda" || path === "/contas" || path === "/categorias" || path === "/revisao" || path === "/simular";
   const [wide, setWide] = useState(isWide);
   if (!inModal && wide !== isWide) setWide(isWide);
   if (wide) {

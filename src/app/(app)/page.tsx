@@ -99,10 +99,19 @@ export default function DashboardPage() {
         title="Resumo Geral"
         subtitle={`${monthLabel(month).replace(" de ", " / ")} · Atualizado em ${formatDateBR(today)}`}
         actions={
-          <FormLink href="/lancamentos/novo" className={PRIMARY_ACTION}>
-            <span aria-hidden className="material-symbols-outlined text-body-lg font-bold">add</span>
-            <span>Novo Lançamento</span>
-          </FormLink>
+          <>
+            <Link
+              href="/simular"
+              className="flex items-center gap-2 rounded-lg border border-outline-variant px-4 py-2 font-headline-md text-body-md text-on-surface transition-colors hover:bg-surface-container-high"
+            >
+              <span aria-hidden className="material-symbols-outlined text-body-lg">calculate</span>
+              <span>Simular compra</span>
+            </Link>
+            <FormLink href="/lancamentos/novo" className={PRIMARY_ACTION}>
+              <span aria-hidden className="material-symbols-outlined text-body-lg font-bold">add</span>
+              <span>Novo Lançamento</span>
+            </FormLink>
+          </>
         }
       />
 

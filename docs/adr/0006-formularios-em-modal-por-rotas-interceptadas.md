@@ -34,3 +34,4 @@ a partir do Resumo ou do formulário de Lançamento tirava a pessoa da tela e se
 - No modal, uma Ocorrência já gravada mostra o formulário do lançamento em vez de redirecionar: salvar re-renderiza a mesma rota antes de fechar, e um redirect a trocaria por outro modal.
 - "Ajustar saldo" deixou de ser uma âncora dentro da edição da Conta e virou a rota `/contas/[id]/ajustar`.
 - O diálogo de confirmação virou o componente `ConfirmDialog`, usado pela exclusão de Lançamento e pelo Arquivar conta.
+- O formulário de item do Simulador (`/simular/item`) também abre em modal por rota interceptada, mas não tem action: ele só monta o novo Cenário e troca a URL por ele (`router.replace`), porque o Cenário mora na query string e nada é gravado.

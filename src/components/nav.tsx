@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/lancamentos", label: "Lançamentos", short: "Lançamentos", icon: "receipt_long" },
   { href: "/relatorios", label: "Relatórios", short: "Relatórios", icon: "pie_chart" },
   { href: "/revisao", label: "Revisão de gastos", short: "Revisão", icon: "savings" },
+  { href: "/simular", label: "Simular compras", short: "Simular", icon: "calculate" },
   { href: "/agenda", label: "Agenda & Vencimentos", short: "Agenda", icon: "event_repeat" },
   { href: "/contas", label: "Contas Bancárias", short: "Contas", icon: "account_balance" },
   { href: "/categorias", label: "Categorias", short: "Categorias", icon: "category" },

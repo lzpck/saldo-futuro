@@ -153,6 +153,17 @@ Despesas de cartão tratadas como uma só na Revisão de gastos: as parcelas de 
 **Nível**:
 Classificação dada a um Grupo de gasto: Dispensável, Reduzível ou Essencial (ou nenhum, enquanto não classificado). Fica salvo no Grupo e vale para as Faturas seguintes.
 
+**Cenário**:
+Lista de itens hipotéticos (uma compra única ou uma assinatura mensal, cada um com nome, valor, data e Categoria opcional) mais a Conta que paga à vista e o cartão, na tela Simular compras. É descartável: mora na URL e nada é gravado. Até 6 itens.
+
+**Plano**:
+Um jeito de pagar e datar todos os itens do Cenário: para cada item, a forma de pagar (na Conta, ou no cartão em 1x, 2x, 3x ou 6x sem juros; assinatura mensal só na Conta ou no cartão) e a data. Até 4 Planos, comparados lado a lado com a coluna "Sem compra". "Aplicar" um Plano cria os Lançamentos de verdade: fora do cartão ficam Previstos (planejar não é comprar) e no cartão vale a compra Efetivada.
+_Evitar_: opção, variante
+
+**Simulação**:
+Avaliação de um Plano numa cópia em memória do banco, com a mesma Projeção de saldo do Resumo, sem escrever nada. Mostra, de hoje ao fim do 6º mês, o menor saldo, o primeiro dia negativo e o "Pode gastar por dia" (a regra do Resumo, até o fim do mês corrente). O "Sugerir melhor plano" avalia as opções de cada item e mostra os 3 melhores Planos; o ranking conta como já vencido, no último dia da janela, o que vence depois dela (parcelas e Faturas), e nunca aplica nada sozinho.
+_Evitar_: previsão (reservar para "Previsão de valor")
+
 ## Relações
 
 - Toda Conta tem muitos Lançamentos; uma Transferência envolve duas Contas.

@@ -10,6 +10,7 @@ App pessoal de finanças, de um único usuário, com lançamentos totalmente man
 - **Cartões e faturas**: faturas calculadas a partir das compras, com pagamento abatendo da mais antiga para a mais nova.
 - **Agenda**: recorrências (inclusive de valor variável com previsão), parcelamentos e ocorrências.
 - **Caixinhas e Benefício**: dinheiro guardado ou de uso restrito, fora do Saldo total e da Projeção.
+- **Simular compras**: compara jeitos de pagar a mesma coisa (na conta ou no cartão, em 1x a 6x, em datas diferentes) nos próximos 6 meses, sem gravar nada, sugere os melhores planos e aplica o escolhido.
 - **Categorias, revisão de gastos e relatórios**: gastos por categoria, classificação do que foi gasto no cartão (dispensável, reduzível, essencial) e busca.
 
 O vocabulário do domínio está em [`CONTEXT.md`](CONTEXT.md) e as decisões de arquitetura em [`docs/adr/`](docs/adr/).
