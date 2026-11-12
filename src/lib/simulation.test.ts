@@ -17,6 +17,7 @@ import {
   cloneDb,
   deltaCurve,
   evaluateScenario,
+  invoiceRows,
   optionsFor,
   rankScore,
   resolveChoices,
@@ -448,5 +449,108 @@ describe("conta pagadora do cartão", () => {
     // Compra no cartão nunca mexe no saldo de hoje; só a Fatura, no vencimento.
     expect(plan.monthEnds[0].endCents).toBe(base.monthEnds[0].endCents);
     expect(getAccount(db, acct)!.balanceCents).toBe(800_000);
+  });
+});
+
+describe("faturas na Simulação", () => {
+  const setup = () => {
+    const { db } = fixture();
+    return { db, ctx: resolveChoices(db, { accountId: null, cardId: null }, TODAY).ctx };
+  };
+
+  it("a base mostra a fatura já fechada e ainda não paga, com vencimento e total", () => {
+    const { db, ctx } = setup();
+    const base = evaluateScenario(db, scenarioOf([], [[]]), null, ctx);
+    expect(base.invoices).toEqual([{ closingDate: "2026-10-10", dueDate: "2026-10-20", totalCents: 50_000 }]);
+  });
+
+  it("compra no cartão cai na fatura do ciclo e soma ao que já estava lançado", () => {
+    const { db, ctx } = setup();
+    const s = scenarioOf([presente1], [[{ pay: "c1", date: "2026-10-16" }]]);
+    const plan = evaluateScenario(db, s, 0, ctx);
+    expect(plan.invoices).toEqual([
+      { closingDate: "2026-10-10", dueDate: "2026-10-20", totalCents: 50_000 },
+      { closingDate: "2026-11-10", dueDate: "2026-11-20", totalCents: 300_000 },
+    ]);
+  });
+
+  it("parcelado reparte o total nas faturas dos meses seguintes", () => {
+    const { db, ctx } = setup();
+    const s = scenarioOf([presente2], [[{ pay: "c3", date: "2026-10-16" }]]);
+    const rows = invoiceRows(evaluateScenario(db, s, null, ctx), [evaluateScenario(db, s, 0, ctx)]);
+    expect(rows.map((r) => [r.dueDate, r.baseCents, r.planCents[0]])).toEqual([
+      ["2026-11-20", 0, 83_334], // o centavo que sobra fica na 1ª parcela
+      ["2026-12-20", 0, 83_333],
+      ["2027-01-20", 0, 83_333],
+    ]);
+  });
+
+  it("assinatura no cartão aparece em uma fatura por mês, só das que fecham dentro dos 6 meses", () => {
+    const { db, ctx } = setup();
+    const s = scenarioOf([alura], [[{ pay: "c1", date: "2026-10-20" }]]);
+    const rows = invoiceRows(evaluateScenario(db, s, null, ctx), [evaluateScenario(db, s, 0, ctx)]);
+    expect(rows.map((r) => r.closingDate)).toEqual(["2026-11-10", "2026-12-10", "2027-01-10", "2027-02-10", "2027-03-10"]);
+    expect(rows.every((r) => r.planCents[0] === 8_900)).toBe(true);
+  });
+
+  it("só entram as faturas que algum Plano muda; plano na conta não mostra nenhuma", () => {
+    const { db, ctx } = setup();
+    const s = scenarioOf([presente1], [[{ pay: "conta", date: "2026-10-16" }], [{ pay: "c1", date: "2026-10-16" }]]);
+    const base = evaluateScenario(db, s, null, ctx);
+    const noConta = invoiceRows(base, [evaluateScenario(db, s, 0, ctx)]);
+    expect(noConta).toEqual([]);
+    const comCartao = invoiceRows(base, [evaluateScenario(db, s, 0, ctx), evaluateScenario(db, s, 1, ctx)]);
+    // A fatura de 10/10 não muda; só a de 10/11, e o Plano na conta fica em 0 nela.
+    expect(comCartao).toEqual([{ closingDate: "2026-11-10", dueDate: "2026-11-20", baseCents: 0, planCents: [0, 300_000] }]);
+  });
+
+  it("compra que reabre uma fatura já quitada mostra o total real no 'sem compra'", () => {
+    const { db: paid } = fixture(":memory:", (d, { acct, card }) => {
+      createTransaction(d, { kind: "transferencia", date: "2026-10-12", amountCents: 50_000, description: "Fatura paga", accountId: acct, toAccountId: card });
+    });
+    const { ctx } = resolveChoices(paid, { accountId: null, cardId: null }, TODAY);
+    // Dia 09/10 ainda cai no ciclo que fechou em 10/10, já pago por inteiro.
+    const s = scenarioOf([item({ name: "Atrasada", amountCents: 10_000, date: "2026-10-09" })], [[{ pay: "c1", date: "2026-10-09" }]]);
+    const rows = invoiceRows(evaluateScenario(paid, s, null, ctx), [evaluateScenario(paid, s, 0, ctx)]);
+    expect(rows).toEqual([{ closingDate: "2026-10-10", dueDate: "2026-10-20", baseCents: 50_000, planCents: [60_000] }]);
+  });
+
+  it("limita o número de linhas", () => {
+    const { db, ctx } = setup();
+    const s = scenarioOf([alura], [[{ pay: "c1", date: "2026-10-20" }]]);
+    const rows = invoiceRows(evaluateScenario(db, s, null, ctx), [evaluateScenario(db, s, 0, ctx)], 2);
+    expect(rows.map((r) => r.closingDate)).toEqual(["2026-11-10", "2026-12-10"]);
+  });
+
+  it("limite comprometido: dívida do cartão com a compra, contra o limite do cartão", () => {
+    const { db, ctx } = setup();
+    const s = scenarioOf([presente2], [[{ pay: "c3", date: "2026-10-16" }], [{ pay: "conta", date: "2026-10-16" }]]);
+    const base = evaluateScenario(db, s, null, ctx);
+    expect([base.creditUsedCents, base.creditLimitCents]).toEqual([50_000, 500_000]);
+    expect(evaluateScenario(db, s, 0, ctx).creditUsedCents).toBe(300_000);
+    expect(evaluateScenario(db, s, 1, ctx).creditUsedCents).toBe(50_000);
+  });
+
+  it("sem cartão utilizável não há faturas nem limite", () => {
+    const db = openDb(":memory:");
+    opened.push(db);
+    createAccount(db, { name: "Corrente", kind: "corrente", initialBalanceCents: 100_000 });
+    const { ctx } = resolveChoices(db, { accountId: null, cardId: null }, TODAY);
+    const e = evaluateScenario(db, scenarioOf([], [[]]), null, ctx);
+    expect([e.invoices, e.creditUsedCents, e.creditLimitCents]).toEqual([[], null, null]);
+  });
+
+  it("cada Sugestão que usa cartão traz a fatura mais afetada; na conta, nenhuma", () => {
+    const { db } = fixture();
+    const choices = resolveChoices(db, { accountId: null, cardId: null }, TODAY);
+    const noCartao = item({ name: "Só cartão", amountCents: 120_000, allow: "cartao" });
+    for (const x of suggestPlans(db, scenarioOf([noCartao], [[defaultCell(noCartao)]]), choices).suggestions) {
+      expect(x.invoice).not.toBeNull();
+      expect(x.evaluation.invoices.find((i) => i.closingDate === x.invoice!.closingDate)!.totalCents).toBe(x.invoice!.totalCents);
+    }
+    const naConta = item({ name: "Só conta", allow: "conta" });
+    for (const x of suggestPlans(db, scenarioOf([naConta], [[defaultCell(naConta)]]), choices).suggestions) {
+      expect(x.invoice).toBeNull();
+    }
   });
 });

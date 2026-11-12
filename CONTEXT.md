@@ -161,7 +161,7 @@ Um jeito de pagar e datar todos os itens do Cenário: para cada item, a forma de
 _Evitar_: opção, variante
 
 **Simulação**:
-Avaliação de um Plano numa cópia em memória do banco, com a mesma Projeção de saldo do Resumo, sem escrever nada. Mostra, de hoje ao fim do 6º mês, o menor saldo, o primeiro dia negativo e o "Pode gastar por dia" (a regra do Resumo, até o fim do mês corrente). O "Sugerir melhor plano" avalia as opções de cada item e mostra os 3 melhores Planos; o ranking conta como já vencido, no último dia da janela, o que vence depois dela (parcelas e Faturas), e nunca aplica nada sozinho.
+Avaliação de um Plano numa cópia em memória do banco, com a mesma Projeção de saldo do Resumo, sem escrever nada. Mostra, de hoje ao fim do 6º mês, o menor saldo, o primeiro dia negativo e o "Pode gastar por dia" (a regra do Resumo, até o fim do mês corrente). Quando um Plano usa o cartão do Cenário, mostra também como ficam as Faturas que ele muda (total do ciclo, com o que já estava lançado, e o vencimento) e o limite comprometido do cartão, se ele tiver limite. O "Sugerir melhor plano" avalia as opções de cada item e mostra os 3 melhores Planos; o ranking conta como já vencido, no último dia da janela, o que vence depois dela (parcelas e Faturas), e nunca aplica nada sozinho.
 _Evitar_: previsão (reservar para "Previsão de valor")
 
 ## Relações

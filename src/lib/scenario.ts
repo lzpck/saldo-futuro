@@ -25,6 +25,9 @@ export const PAY_LABEL: Record<PayForm, string> = {
   c6: "Cartão 6x",
 };
 
+/** Nome da forma de pagar: assinatura no cartão é só "Cartão" (não existe "1x" para quem assina). */
+export const payLabel = (p: PayForm, type: ItemType): string => (type === "mensal" && p === "c1" ? "Cartão" : PAY_LABEL[p]);
+
 export const isCardForm = (p: PayForm) => p !== "conta";
 /** Número de parcelas no cartão (1 = à vista no cartão); 0 na conta. */
 export const installmentsOf = (p: PayForm) => (p === "conta" ? 0 : Number(p.slice(1)));

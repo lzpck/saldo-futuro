@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeScenario, defaultCell, emptyScenario, encodeScenario, hasPastDates, type Scenario, type ScenarioItem } from "./scenario";
+import { payLabel, decodeScenario, defaultCell, emptyScenario, encodeScenario, hasPastDates, type Scenario, type ScenarioItem } from "./scenario";
 
 const TODAY = "2026-10-15";
 
@@ -117,5 +117,14 @@ describe("datas no passado", () => {
     const s = scenario();
     s.plans[1].cells[0].date = "2026-10-01";
     expect(hasPastDates(s, TODAY)).toBe(true);
+  });
+});
+
+describe("rótulo da forma de pagar", () => {
+  it("assinatura no cartão é só \"Cartão\"; compra única mantém 1x, 2x, 3x e 6x", () => {
+    expect(payLabel("c1", "mensal")).toBe("Cartão");
+    expect(payLabel("c1", "unica")).toBe("Cartão 1x");
+    expect(payLabel("c3", "unica")).toBe("Cartão 3x");
+    expect(payLabel("conta", "mensal")).toBe("Conta");
   });
 });

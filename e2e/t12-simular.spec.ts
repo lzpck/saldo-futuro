@@ -76,6 +76,8 @@ test("trocar a forma de pagar de uma célula recalcula só aquela coluna", async
   const t = tabela(page);
   const linhaMenor = t.getByRole("row", { name: /Menor saldo/ });
   const antes = await linhaMenor.innerText();
+  // Tudo na conta: nenhuma fatura para mostrar.
+  await expect(t.getByText(`Faturas de ${CARTAO}`)).toHaveCount(0);
 
   await t.getByRole("button", { name: "Forma de pagar de Presente t12 no Plano B" }).click();
   await page.getByRole("combobox", { name: "Forma de pagar", exact: true }).selectOption("c3");
@@ -84,6 +86,20 @@ test("trocar a forma de pagar de uma célula recalcula só aquela coluna", async
   await expect(t.getByRole("button", { name: "Forma de pagar de Presente t12 no Plano B" })).toContainText("Cartão 3x");
   await expect(t.getByRole("button", { name: "Forma de pagar de Presente t12 no Plano A" })).toContainText("Conta");
   await expect(linhaMenor).not.toHaveText(antes);
+
+  // Com o Plano B no cartão em 3x, o bloco mostra as faturas que ele muda, com o vencimento.
+  await expect(t.getByText(`Faturas de ${CARTAO}`)).toBeVisible();
+  const faturas = t.getByRole("row", { name: /^Fatura \d\d\/\d\d vence 20\/\d\d/ });
+  await expect(faturas).toHaveCount(3);
+  await expect(faturas.first()).toContainText("+R$ 1.000,00");
+});
+
+test("assinatura no cartão se chama só 'Cartão', sem 1x", async ({ page }) => {
+  await entrar(page);
+  await page.goto(link([{ name: "Alura t12", amountCents: 8_900, date: iso(new Date()), type: "mensal" }]));
+  await tabela(page).getByRole("button", { name: "Forma de pagar de Alura t12 no Plano A" }).click();
+  const opcoes = await page.getByRole("combobox", { name: "Forma de pagar", exact: true }).locator("option").allInnerTexts();
+  expect(opcoes).toEqual(["Conta", "Cartão"]);
 });
 
 test("Sugerir mostra os melhores planos e 'Usar como Plano' acrescenta uma coluna", async ({ page }) => {

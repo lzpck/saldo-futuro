@@ -3,7 +3,7 @@ import { PageHeader, PageShell, PANEL, PRIMARY_ACTION } from "@/components/page-
 import { todayISO } from "@/lib/dates";
 import { getDb } from "@/lib/db/connection";
 import { decodeScenario, scenarioHref } from "@/lib/scenario";
-import { evaluateScenario, resolveChoices } from "@/lib/simulation";
+import { evaluateScenario, invoiceRows, resolveChoices } from "@/lib/simulation";
 import { PlanGrid } from "./plan-grid";
 
 const icon = "material-symbols-outlined";
@@ -70,6 +70,7 @@ export default async function SimulatePage({ searchParams }: { searchParams: Pro
   }
 
   const { choices, base, evaluations } = data;
+  const cardName = choices.cards.find((c) => c.id === choices.ctx.cardId)?.name ?? null;
   return (
     <PageShell>
       {header}
@@ -77,6 +78,8 @@ export default async function SimulatePage({ searchParams }: { searchParams: Pro
         scenario={scenario}
         base={base}
         evaluations={evaluations}
+        invoices={invoiceRows(base, evaluations)}
+        cardName={cardName}
         accounts={choices.accounts.map((a) => ({ id: a.id, name: a.name }))}
         cards={choices.cards.map((card) => ({ id: card.id, name: card.name }))}
         ctx={{ accountId: choices.ctx.accountId, cardId: choices.ctx.cardId }}

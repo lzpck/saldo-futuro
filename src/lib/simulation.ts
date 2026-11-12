@@ -10,7 +10,7 @@ import { formatDateBR, monthBounds, shiftMonth } from "./dates";
 import { addDays, dailyBalances, lowestBalance, type DayBalance } from "./projection";
 import { addMonthsClamped } from "./recurrence";
 import { favoritesFirst } from "./account-options";
-import { isCard, isSpendable, listAccounts, type AccountWithBalance } from "./repos/accounts";
+import { getAccount, isCard, isSpendable, listAccounts, type AccountWithBalance } from "./repos/accounts";
 import { createInstallmentPurchase } from "./repos/installments";
 import { createRecurrence } from "./repos/recurrences";
 import { loadSchedule } from "./repos/schedule";
@@ -147,6 +147,9 @@ export function applyPlan(db: Db, scenario: Scenario, planIndex: number, ctx: Si
 
 // --- avaliar -----------------------------------------------------------------------------------------------
 
+/** Fatura do cartão do Cenário: o total do ciclo (o que já estava lançado mais o que o Plano acrescenta). */
+export type InvoiceView = { closingDate: string; dueDate: string; totalCents: number };
+
 export type Evaluation = {
   /** Menor saldo de fim de dia em [hoje, fim do 6º mês] e o dia dele. */
   lowestCents: number;
@@ -157,10 +160,17 @@ export type Evaluation = {
   perDayCents: number;
   /** Saldo no último dia de cada um dos 6 meses. */
   monthEnds: { month: string; endCents: number }[];
+  /** Faturas do cartão do Cenário que fecham até o fim da janela (a partir do ciclo de 31 dias atrás); vazio sem cartão. */
+  invoices: InvoiceView[];
+  /** Dívida do cartão (compras Efetivadas ainda não pagas, parcelas inclusas) e o limite dele; null sem cartão. */
+  creditUsedCents: number | null;
+  creditLimitCents: number | null;
 };
 
-/** Saldo de fim de dia de hoje até `to`, com `items` aplicados numa cópia do banco. */
-export function simulateDays(db: Db, ctx: SimContext, items: ScenarioItem[], cells: Cell[], to: string): DayBalance[] {
+type Simulated = Pick<Evaluation, "invoices" | "creditUsedCents" | "creditLimitCents"> & { days: DayBalance[] };
+
+/** Saldo de fim de dia, faturas e limite do cartão de hoje até `to`, com `items` aplicados numa cópia do banco. */
+function simulate(db: Db, ctx: SimContext, items: ScenarioItem[], cells: Cell[], to: string): Simulated {
   return withClone(db, (copy) => {
     items.forEach((item, i) => applyItem(copy, item, cells[i], ctx));
     const accounts = listAccounts(copy)
@@ -168,14 +178,32 @@ export function simulateDays(db: Db, ctx: SimContext, items: ScenarioItem[], cel
       .map((a) => ({ id: a.id, initialBalanceCents: a.initialBalanceCents }));
     // Mesmos argumentos do Resumo: as Faturas olham a agenda até ~400 dias.
     const invoicesTo = addDays(ctx.today, 400);
-    const { transactions } = loadSchedule(copy, to, ctx.today, invoicesTo > to ? invoicesTo : to);
-    return dailyBalances({ accounts, transactions, today: ctx.today, from: ctx.today, to });
+    const { transactions, invoicesByCard } = loadSchedule(copy, to, ctx.today, invoicesTo > to ? invoicesTo : to);
+    const days = dailyBalances({ accounts, transactions, today: ctx.today, from: ctx.today, to });
+    const card = ctx.cardId === null ? undefined : getAccount(copy, ctx.cardId);
+    const end = windowEnd(ctx.today);
+    // Quitadas entram também: uma compra simulada pode reabrir uma delas, e o "sem compra" precisa do total real.
+    // A mais antiga que interessa é a do ciclo de 31 dias atrás (a data mais antiga que um item aceita).
+    const oldest = card?.closingDay != null ? closingDateFor(addDays(ctx.today, -31), card.closingDay) : "";
+    const invoices = (card ? (invoicesByCard.get(card.id) ?? []) : [])
+      .filter((i) => i.closingDate >= oldest && i.closingDate <= end)
+      .map((i) => ({ closingDate: i.closingDate, dueDate: i.dueDate, totalCents: i.totalCents }));
+    return {
+      days,
+      invoices,
+      creditUsedCents: card ? Math.max(-card.balanceCents, 0) : null,
+      creditLimitCents: card?.creditLimitCents ?? null,
+    };
   });
 }
 
-function summarize(days: DayBalance[], today: string): Evaluation {
+/** Saldo de fim de dia de hoje até `to`, com `items` aplicados numa cópia do banco. */
+export const simulateDays = (db: Db, ctx: SimContext, items: ScenarioItem[], cells: Cell[], to: string): DayBalance[] =>
+  simulate(db, ctx, items, cells, to).days;
+
+function summarize(sim: Simulated, today: string): Evaluation {
   const end = windowEnd(today);
-  const window = days.filter((d) => d.date <= end);
+  const window = sim.days.filter((d) => d.date <= end);
   const low = lowestBalance(window)!;
   const byDate = new Map(window.map((d) => [d.date, d.endBalanceCents]));
   const month = today.slice(0, 7);
@@ -188,6 +216,9 @@ function summarize(days: DayBalance[], today: string): Evaluation {
       const m = shiftMonth(month, n);
       return { month: m, endCents: byDate.get(monthBounds(m).to)! };
     }),
+    invoices: sim.invoices,
+    creditUsedCents: sim.creditUsedCents,
+    creditLimitCents: sim.creditLimitCents,
   };
 }
 
@@ -195,7 +226,24 @@ function summarize(days: DayBalance[], today: string): Evaluation {
 export function evaluateScenario(db: Db, scenario: Scenario, planIndex: number | null, ctx: SimContext): Evaluation {
   const cells = planIndex === null ? [] : scenario.plans[planIndex].cells;
   const items = planIndex === null ? [] : scenario.items;
-  return summarize(simulateDays(db, ctx, items, cells, windowEnd(ctx.today)), ctx.today);
+  return summarize(simulate(db, ctx, items, cells, windowEnd(ctx.today)), ctx.today);
+}
+
+export type InvoiceRow = { closingDate: string; dueDate: string; baseCents: number; planCents: number[] };
+
+/**
+ * Faturas que algum Plano muda em relação a "Sem compra", da mais antiga para a mais nova (no máximo `max`).
+ * Fatura que o Plano não tem vale 0 naquela coluna.
+ */
+export function invoiceRows(base: Evaluation, plans: Evaluation[], max = 6): InvoiceRow[] {
+  const due = new Map<string, string>();
+  for (const e of [base, ...plans]) for (const i of e.invoices) due.set(i.closingDate, i.dueDate);
+  const total = (e: Evaluation, closing: string) => e.invoices.find((i) => i.closingDate === closing)?.totalCents ?? 0;
+  return [...due]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([closingDate, dueDate]) => ({ closingDate, dueDate, baseCents: total(base, closingDate), planCents: plans.map((p) => total(p, closingDate)) }))
+    .filter((r) => r.planCents.some((c) => c !== r.baseCents))
+    .slice(0, max);
 }
 
 // --- opções de cada item (gerador do "Sugerir") ------------------------------------------------------------
@@ -260,6 +308,8 @@ export type Suggestion = {
   /** Números reais, de uma Simulação do Plano inteiro (não da soma usada para ranquear). */
   evaluation: Evaluation;
   reason: string;
+  /** A fatura mais cara entre as que o Plano muda; null se ele não toca em nenhuma (tudo na conta). */
+  invoice: InvoiceView | null;
 };
 
 export type SuggestResult = {
@@ -342,11 +392,18 @@ export function suggestPlans(db: Db, scenario: Scenario, choices: SimChoices): S
   }
 
   // Reavaliação conjunta: o número mostrado é o real, mesmo onde a soma não é exata (Fatura parcialmente paga).
+  const baseEvaluation = summarize(simulate(db, ctx, [], [], windowEnd(ctx.today)), ctx.today);
   const suggestions = top.map((r) => {
     const cells = r.picks.map((o, i) => options[i][o]);
-    const evaluation = summarize(simulateDays(db, ctx, scenario.items, cells, windowEnd(ctx.today)), ctx.today);
+    const evaluation = summarize(simulate(db, ctx, scenario.items, cells, windowEnd(ctx.today)), ctx.today);
     const firstHit = r.sum.findIndex((v, k) => k < windowLen && v < 0);
-    return { cells, evaluation, reason: reasonFor(evaluation, firstHit < 0 ? null : base[firstHit].date) };
+    const worst = invoiceRows(baseEvaluation, [evaluation], Infinity).reduce<InvoiceRow | null>((m, row) => (m === null || row.planCents[0] > m.planCents[0] ? row : m), null);
+    return {
+      cells,
+      evaluation,
+      reason: reasonFor(evaluation, firstHit < 0 ? null : base[firstHit].date),
+      invoice: worst && { closingDate: worst.closingDate, dueDate: worst.dueDate, totalCents: worst.planCents[0] },
+    };
   });
   return { noOptions: [], suggestions };
 }

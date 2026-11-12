@@ -10,10 +10,11 @@ import { formatDateBR } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import {
   MAX_PLANS,
-  PAY_LABEL,
   encodeScenario,
   formsFor,
   hasPastDates,
+  isCardForm,
+  payLabel,
   planLabel,
   scenarioHref,
   scenarioSchema,
@@ -21,7 +22,7 @@ import {
   type Scenario,
   type ScenarioItem,
 } from "@/lib/scenario";
-import type { Evaluation, SuggestResult } from "@/lib/simulation";
+import type { Evaluation, InvoiceRow, SuggestResult } from "@/lib/simulation";
 
 const icon = "material-symbols-outlined";
 const shortDate = (iso: string) => formatDateBR(iso).slice(0, 5);
@@ -49,6 +50,8 @@ export function PlanGrid({
   scenario,
   base,
   evaluations,
+  invoices,
+  cardName,
   accounts,
   cards,
   ctx,
@@ -57,6 +60,9 @@ export function PlanGrid({
   scenario: Scenario;
   base: Evaluation;
   evaluations: Evaluation[];
+  /** Faturas do cartão do Cenário que algum Plano muda. */
+  invoices: InvoiceRow[];
+  cardName: string | null;
   accounts: Choice[];
   cards: Choice[];
   ctx: { accountId: number; cardId: number | null };
@@ -70,6 +76,10 @@ export function PlanGrid({
   const [searching, startSearch] = useTransition();
   const hasCard = cards.length > 0;
   const { plans, items } = scenario;
+  // A fatura só interessa quando algum Plano usa cartão; o limite, quando o cartão tem um cadastrado.
+  const usesCard = plans.some((p) => p.cells.some((c) => isCardForm(c.pay)));
+  const showLimit = usesCard && base.creditLimitCents !== null;
+  const showInvoices = usesCard && (invoices.length > 0 || showLimit);
 
   const bestIndex = (() => {
     if (evaluations.length < 2) return -1;
@@ -201,6 +211,41 @@ export function PlanGrid({
               </tr>
             ))}
           </tbody>
+          {showInvoices && (
+            <tbody aria-live="polite">
+              <tr className="border-t border-outline-variant/20">
+                <th scope="colgroup" colSpan={2 + plans.length} className={`${TH} pt-3 text-left`}>
+                  {invoicesTitle(cardName)}
+                </th>
+              </tr>
+              {invoices.map((row) => (
+                <tr key={row.closingDate} className="text-right align-top">
+                  <th scope="row" className="py-2 pr-3 text-left font-medium">
+                    Fatura {shortDate(row.closingDate)}
+                    <span className="block text-xs font-normal text-on-surface-variant">vence {shortDate(row.dueDate)}</span>
+                  </th>
+                  <td className="px-3 py-2 tabular-nums text-on-surface-variant">{formatBRL(row.baseCents)}</td>
+                  {row.planCents.map((cents, p) => (
+                    <td key={p} className={`px-3 py-2 tabular-nums ${p === bestIndex ? "ring-1 ring-primary" : ""}`}>
+                      {formatBRL(cents)}
+                      <InvoiceDelta cents={cents - row.baseCents} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {showLimit && (
+                <tr className="text-right align-top">
+                  <th scope="row" className="py-2 pr-3 text-left font-medium">Limite comprometido</th>
+                  <td className="px-3 py-2 tabular-nums text-on-surface-variant">{limitText(base)}</td>
+                  {evaluations.map((e, p) => (
+                    <td key={p} className={`px-3 py-2 tabular-nums ${overLimit(e) ? "text-error" : ""} ${p === bestIndex ? "ring-1 ring-primary" : ""}`}>
+                      {limitText(e)}
+                    </td>
+                  ))}
+                </tr>
+              )}
+            </tbody>
+          )}
           <tbody>
             {items.map((item, i) => (
               <tr key={i} className="border-t border-outline-variant/20 text-right align-middle">
@@ -238,6 +283,7 @@ export function PlanGrid({
         <div className={PANEL + " !p-4"}>
           <p className={`${TH} mb-2`}>Sem compra</p>
           <MetricList plan={base} base={null} muted />
+          {showInvoices && <InvoiceList rows={invoices} plan={null} evaluation={base} showLimit={showLimit} cardName={cardName} />}
         </div>
         {plans.map((plan, p) => (
           <div key={p} className={`${PANEL} !p-4 ${p === bestIndex ? "ring-1 ring-primary" : ""}`}>
@@ -246,6 +292,7 @@ export function PlanGrid({
               {p === bestIndex && <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">Melhor</span>}
             </p>
             <MetricList plan={evaluations[p]} base={base} />
+            {showInvoices && <InvoiceList rows={invoices} plan={p} evaluation={evaluations[p]} showLimit={showLimit} cardName={cardName} />}
             <details className="mt-2">
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-xs text-on-surface-variant [&::-webkit-details-marker]:hidden">Como pagar ▾</summary>
             <div className="space-y-2 border-t border-outline-variant/20 pt-3">
@@ -313,6 +360,49 @@ function MetricList({ plan, base, muted = false }: { plan: Evaluation; base: Eva
   );
 }
 
+// --- fatura do cartão ----------------------------------------------------------------------------------------
+
+const invoicesTitle = (cardName: string | null) => (cardName ? `Faturas de ${cardName}` : "Faturas do cartão");
+const overLimit = (e: Evaluation) => e.creditLimitCents !== null && (e.creditUsedCents ?? 0) > e.creditLimitCents;
+const limitText = (e: Evaluation) => `${formatBRL(e.creditUsedCents ?? 0)} de ${formatBRL(e.creditLimitCents ?? 0)}`;
+
+/** Fatura maior é pior: aumento em vermelho com "+", redução em verde. */
+function InvoiceDelta({ cents }: { cents: number }) {
+  if (cents === 0) return null;
+  return (
+    <span className={`block text-xs ${cents > 0 ? "text-error" : "text-primary"}`}>
+      {cents > 0 ? "+" : "−"}{formatBRL(Math.abs(cents))} <span className="sr-only">contra sem compra</span>
+    </span>
+  );
+}
+
+/** Celular: as faturas dentro do card do Plano (ou de "Sem compra", sem diferença). */
+function InvoiceList({ rows, plan, evaluation, showLimit, cardName }: { rows: InvoiceRow[]; plan: number | null; evaluation: Evaluation; showLimit: boolean; cardName: string | null }) {
+  return (
+    <ul aria-live="polite" aria-label={invoicesTitle(cardName)} className="mt-3 space-y-1.5 border-t border-outline-variant/20 pt-2 text-sm">
+      <li className={`${TH} list-none`}>{invoicesTitle(cardName)}</li>
+      {rows.map((row) => {
+        const cents = plan === null ? row.baseCents : row.planCents[plan];
+        return (
+          <li key={row.closingDate} className="flex items-baseline justify-between gap-2">
+            <span className="text-on-surface-variant">Fatura {shortDate(row.closingDate)} · vence {shortDate(row.dueDate)}</span>
+            <span className="text-right tabular-nums">
+              {formatBRL(cents)}
+              {plan !== null && <InvoiceDelta cents={cents - row.baseCents} />}
+            </span>
+          </li>
+        );
+      })}
+      {showLimit && (
+        <li className="flex items-baseline justify-between gap-2">
+          <span className="text-on-surface-variant">Limite comprometido</span>
+          <span className={`tabular-nums ${overLimit(evaluation) ? "text-error" : ""}`}>{limitText(evaluation)}</span>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 // --- célula: forma de pagar e data (DD8) -------------------------------------------------------------------
 
 function CellEditor({
@@ -346,7 +436,7 @@ function CellEditor({
         }}
         className="min-h-11 rounded-lg px-2.5 text-body-sm font-medium text-on-surface underline decoration-outline-variant decoration-dotted underline-offset-4 hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary"
       >
-        {PAY_LABEL[cell.pay]}, dia {shortDate(cell.date)}
+        {payLabel(cell.pay, item.type)}, dia {shortDate(cell.date)}
       </button>
       {open && (
         <div className={`${inline ? "mt-2" : "absolute right-3 z-20 mt-1"} w-60 space-y-2.5 rounded-xl bg-surface-container-high p-3 text-left shadow-2xl`}>
@@ -354,7 +444,7 @@ function CellEditor({
             Forma de pagar
             <select aria-label="Forma de pagar" value={draft.pay} onChange={(e) => setDraft({ ...draft, pay: e.target.value as Cell["pay"] })} className="input mt-1 min-h-11">
               {forms.map((f) => (
-                <option key={f} value={f}>{PAY_LABEL[f]}</option>
+                <option key={f} value={f}>{payLabel(f, item.type)}</option>
               ))}
             </select>
           </label>
@@ -446,10 +536,15 @@ function SuggestPanel({
                   <p className="font-semibold">Sugestão {n + 1}</p>
                   {scenario.items.map((item, i) => (
                     <p key={i} className="text-body-sm text-on-surface-variant">
-                      {item.name}: {PAY_LABEL[s.cells[i].pay]}, dia {shortDate(s.cells[i].date)}
+                      {item.name}: {payLabel(s.cells[i].pay, item.type)}, dia {shortDate(s.cells[i].date)}
                     </p>
                   ))}
                   <p className="pt-1 text-xs text-on-surface-variant">{s.reason}</p>
+                  {s.invoice && (
+                    <p className="text-xs text-on-surface-variant">
+                      Fatura de {shortDate(s.invoice.closingDate)} (vence {shortDate(s.invoice.dueDate)}): {formatBRL(s.invoice.totalCents)}
+                    </p>
+                  )}
                 </div>
                 <div className="text-right text-sm tabular-nums">
                   <p className={s.evaluation.lowestCents < 0 ? "text-error" : ""}>Menor saldo <Money cents={s.evaluation.lowestCents} /></p>
