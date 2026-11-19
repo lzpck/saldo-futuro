@@ -53,10 +53,15 @@ function InvoiceBlock({
           </p>
         </div>
         <div className="text-right">
-          <Amount cents={inv.totalCents} className="font-semibold" />
-          {inv.remainingCents > 0 && inv.paidCents > 0 && (
+          <Amount cents={inv.currentCents} className="font-semibold" />
+          {inv.currentRemainingCents > 0 && inv.paidCents > 0 && (
             <p className="text-xs text-muted">
-              falta <Amount cents={inv.remainingCents} />
+              falta <Amount cents={inv.currentRemainingCents} />
+            </p>
+          )}
+          {inv.totalCents !== inv.currentCents && (
+            <p className="text-xs text-muted" title="Inclui assinaturas e recorrências ainda não cobradas">
+              previsto <Amount cents={inv.totalCents} />
             </p>
           )}
         </div>
@@ -72,7 +77,8 @@ function InvoiceBlock({
         <PayInvoiceForm
           cardId={card.id}
           closingDate={inv.closingDate}
-          remainingLabel={centsToInput(inv.remainingCents)}
+          // Antes do banco cobrar o previsto, o pagamento sugerido é só o atual; sobrando só previsto, sugere esse.
+          remainingLabel={centsToInput(inv.currentRemainingCents || inv.remainingCents)}
           defaultDate={inv.dueDate > today ? today : inv.dueDate}
           defaultFromId={card.payAccountId ?? payers[0]?.id ?? 0}
           payers={payers}
@@ -96,6 +102,7 @@ export default async function CardPage({ params }: PageProps<"/cartoes/[id]">) {
   const unpaid = invoices.filter((i) => i.remainingCents > 0);
   const paid = invoices.filter((i) => i.remainingCents === 0).reverse();
   const owed = unpaid.reduce((s, i) => s + i.remainingCents, 0);
+  const owedNow = unpaid.reduce((s, i) => s + i.currentRemainingCents, 0);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -114,8 +121,15 @@ export default async function CardPage({ params }: PageProps<"/cartoes/[id]">) {
       <div className="card flex items-center justify-between">
         <div>
           <p className="text-sm text-muted">Em aberto nas faturas</p>
-          <Amount cents={owed} className="text-2xl font-semibold" />
-          <p className="mt-0.5 text-xs text-muted">Inclui compras previstas e parcelas futuras.</p>
+          <Amount cents={owedNow} className="text-2xl font-semibold" />
+          <p className="mt-0.5 text-xs text-muted">
+            Já cobrado, com as parcelas futuras.
+            {owed !== owedNow && (
+              <>
+                {" "}Previsto: <Amount cents={owed} /> (com assinaturas ainda não cobradas).
+              </>
+            )}
+          </p>
         </div>
         <FormLink href={`/lancamentos/novo?conta=${card.id}`} className="btn btn-primary">
           + Compra

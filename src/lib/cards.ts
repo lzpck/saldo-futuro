@@ -46,33 +46,40 @@ export type CardTx = {
   kind: "receita" | "despesa" | "transferencia";
   date: string;
   amountCents: number;
+  /** Previsto = ainda não cobrado (ocorrência de recorrência antes do dia); sem status conta como cobrado. */
+  status?: "previsto" | "efetivado";
 };
 
 export type Invoice = {
   closingDate: string;
   dueDate: string;
-  /** Compras menos estornos do ciclo (previstas e efetivadas). Pode ser ≤ 0 se só houver estornos. */
+  /** Valor previsto: compras menos estornos do ciclo, inclusive os ainda não cobrados. Pode ser ≤ 0 se só houver estornos. */
   totalCents: number;
+  /** Valor atual: o mesmo cálculo, só com o que já foi cobrado (Efetivado). É o que se confere com a fatura do banco. */
+  currentCents: number;
   itemCount: number;
 };
 
 /** Agrupa as compras e estornos do cartão em faturas, da mais antiga para a mais nova. */
 export function computeInvoices(txs: CardTx[], terms: CardTerms): Invoice[] {
-  const byClosing = new Map<string, { total: number; count: number }>();
+  const byClosing = new Map<string, { total: number; current: number; count: number }>();
   for (const tx of txs) {
     if (tx.kind === "transferencia") continue; // pagamentos não são compras
     const closing = closingDateFor(tx.date, terms.closingDay);
-    const entry = byClosing.get(closing) ?? { total: 0, count: 0 };
-    entry.total += tx.kind === "despesa" ? tx.amountCents : -tx.amountCents;
+    const entry = byClosing.get(closing) ?? { total: 0, current: 0, count: 0 };
+    const signed = tx.kind === "despesa" ? tx.amountCents : -tx.amountCents;
+    entry.total += signed;
+    if (tx.status !== "previsto") entry.current += signed;
     entry.count += 1;
     byClosing.set(closing, entry);
   }
   return [...byClosing.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([closingDate, { total, count }]) => ({
+    .map(([closingDate, { total, current, count }]) => ({
       closingDate,
       dueDate: dueDateFor(closingDate, terms),
       totalCents: total,
+      currentCents: current,
       itemCount: count,
     }));
 }
@@ -82,6 +89,8 @@ export type InvoiceStatus = "aberta" | "fechada" | "paga";
 export type InvoiceWithPayment = Invoice & {
   paidCents: number;
   remainingCents: number;
+  /** Quanto falta do valor atual (não do previsto): `max(atual − pago, 0)`. */
+  currentRemainingCents: number;
   status: InvoiceStatus;
 };
 
@@ -101,6 +110,6 @@ export function allocatePayments(invoices: Invoice[], paymentsCents: number, tod
     }
     const remaining = Math.max(inv.totalCents - paid, 0);
     const status: InvoiceStatus = remaining === 0 ? "paga" : inv.closingDate < today ? "fechada" : "aberta";
-    return { ...inv, paidCents: paid, remainingCents: remaining, status };
+    return { ...inv, paidCents: paid, remainingCents: remaining, currentRemainingCents: Math.max(inv.currentCents - paid, 0), status };
   });
 }

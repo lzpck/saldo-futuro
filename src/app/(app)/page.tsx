@@ -159,7 +159,8 @@ export default function DashboardPage() {
               </span>
               {soonest?.inv && (
                 <span className="flex items-center gap-1.5 text-tertiary">
-                  <span className="h-2 w-2 rounded-full bg-tertiary" /> {shortDate(soonest.inv.dueDate)} Venc. {soonest.card.name} ({formatBRL(-soonest.inv.remainingCents)})
+                  <span className="h-2 w-2 rounded-full bg-tertiary" /> {shortDate(soonest.inv.dueDate)} Venc. {soonest.card.name} ({formatBRL(-soonest.inv.currentRemainingCents)}
+                  {soonest.inv.remainingCents !== soonest.inv.currentRemainingCents && <>, previsto {formatBRL(-soonest.inv.remainingCents)}</>})
                 </span>
               )}
               <span className="flex items-center gap-1.5 font-semibold text-error">

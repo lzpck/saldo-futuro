@@ -375,8 +375,8 @@ export default function AccountsPage() {
           {sortedCards.map(({ card: c, unpaid, next }) => {
             const closesIn = daysBetween(today, closingDateFor(today, c.closingDay!));
             const usage = creditUsage(c.creditLimitCents, Math.max(-c.balanceCents, 0));
-            const closed = unpaid.filter((i) => i.status === "fechada").reduce((s, i) => s + i.remainingCents, 0);
-            const open = unpaid.filter((i) => i.status === "aberta").reduce((s, i) => s + i.remainingCents, 0);
+            const closed = unpaid.filter((i) => i.status === "fechada").reduce((s, i) => s + i.currentRemainingCents, 0);
+            const open = unpaid.filter((i) => i.status === "aberta").reduce((s, i) => s + i.currentRemainingCents, 0);
             return (
               <Row
                 key={c.id}
@@ -391,7 +391,12 @@ export default function AccountsPage() {
                   next && (
                     <>
                       <p className="text-xs text-on-surface-variant">Fatura atual</p>
-                      <Amount cents={next.remainingCents} className="font-semibold" />
+                      <Amount cents={next.currentRemainingCents} className="font-semibold" />
+                      {next.remainingCents !== next.currentRemainingCents && (
+                        <p className="text-xs text-on-surface-variant">
+                          previsto <Amount cents={next.remainingCents} />
+                        </p>
+                      )}
                     </>
                   )
                 }

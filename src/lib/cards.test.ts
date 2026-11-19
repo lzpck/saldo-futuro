@@ -64,14 +64,22 @@ describe("computeInvoices", () => {
   it("agrupa por ciclo, em ordem, com vencimento e total", () => {
     const inv = computeInvoices([buy("2026-11-02", 3_000), buy("2026-10-10", 10_000), buy("2026-10-25", 500), buy("2026-10-26", 700)], terms);
     expect(inv).toEqual([
-      { closingDate: "2026-10-25", dueDate: "2026-11-05", totalCents: 10_500, itemCount: 2 },
-      { closingDate: "2026-11-25", dueDate: "2026-12-05", totalCents: 3_700, itemCount: 2 },
+      { closingDate: "2026-10-25", dueDate: "2026-11-05", totalCents: 10_500, currentCents: 10_500, itemCount: 2 },
+      { closingDate: "2026-11-25", dueDate: "2026-12-05", totalCents: 3_700, currentCents: 3_700, itemCount: 2 },
     ]);
+  });
+
+  it("valor atual deixa de fora o que ainda está previsto; o previsto soma tudo", () => {
+    const inv = computeInvoices(
+      [buy("2026-10-10", 10_000), { ...buy("2026-10-20", 4_000), status: "previsto" }, { ...buy("2026-10-12", 500), status: "efetivado" }],
+      terms,
+    );
+    expect(inv.map((i) => [i.totalCents, i.currentCents])).toEqual([[14_500, 10_500]]);
   });
 
   it("estorno abate a fatura e pagamentos (transferências) não contam como compra", () => {
     const inv = computeInvoices([buy("2026-10-10", 10_000), buy("2026-10-12", 2_500, "receita"), buy("2026-10-20", 99_999, "transferencia")], terms);
-    expect(inv).toEqual([{ closingDate: "2026-10-25", dueDate: "2026-11-05", totalCents: 7_500, itemCount: 2 }]);
+    expect(inv).toEqual([{ closingDate: "2026-10-25", dueDate: "2026-11-05", totalCents: 7_500, currentCents: 7_500, itemCount: 2 }]);
   });
 
   it("sem lançamentos não há faturas", () => {
@@ -80,8 +88,14 @@ describe("computeInvoices", () => {
 });
 
 describe("allocatePayments", () => {
-  const inv = (closingDate: string, totalCents: number) => ({ closingDate, dueDate: closingDate, totalCents, itemCount: 1 });
+  const inv = (closingDate: string, totalCents: number, currentCents = totalCents) => ({ closingDate, dueDate: closingDate, totalCents, currentCents, itemCount: 1 });
   const TODAY = "2026-10-15";
+
+  it("o que falta do valor atual é max(atual − pago, 0), sem mexer no abatimento", () => {
+    // Fatura de 300 previsto, 200 atual: pagar 150 deixa 150 previsto e 50 atual; pagar 250 zera o atual.
+    expect(allocatePayments([inv("2026-10-25", 300, 200)], 150, TODAY).map((x) => [x.remainingCents, x.currentRemainingCents])).toEqual([[150, 50]]);
+    expect(allocatePayments([inv("2026-10-25", 300, 200)], 250, TODAY).map((x) => [x.remainingCents, x.currentRemainingCents])).toEqual([[50, 0]]);
+  });
 
   it("sem pagamentos, tudo em aberto; status depende do fechamento", () => {
     const r = allocatePayments([inv("2026-10-05", 100), inv("2026-10-25", 200)], 0, TODAY);

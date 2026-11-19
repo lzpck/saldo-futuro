@@ -40,6 +40,13 @@ Conta que o usuário tirou de uso sem apagar: deixa de ser oferecida para novos 
 **Fatura**:
 Conjunto de compras e estornos de uma Conta de cartão num ciclo de fechamento. É calculada a partir dos Lançamentos (não é gravada) e gera um Lançamento previsto de pagamento no vencimento, debitado da Conta de pagamento, cujo valor se ajusta a novas compras. A compra entra na Fatura que fecha no dia dela ou depois (no dia do fechamento ainda entra). Parcelas (Efetivadas) e Ocorrências previstas no cartão entram nas Faturas futuras.
 
+**Valor atual da fatura**:
+A soma dos Lançamentos Efetivados da Fatura (compras, estornos e Parcelas, mesmo com data futura): o que se confere com a fatura do banco. Fica de fora a Ocorrência prevista (assinatura), que o banco só cobra no dia. A falta atual é `max(atual − pago, 0)`; os pagamentos abatem o previsto como sempre, e o pagamento sugerido na página do cartão é a falta atual.
+_Evitar_: valor parcial
+
+**Valor previsto da fatura**:
+O valor atual mais as Ocorrências previstas do ciclo: o total que a Fatura terá e o que entra no caixa, na Projeção e nas somas ("Faturas a pagar", linha de pagamento na Agenda, Simulador). As telas que mostram uma Fatura individual (cartão, Contas, Home) exibem o atual em destaque e o previsto menor, só quando diferem.
+
 **Pagamento de fatura**:
 Transferência efetivada da Conta de pagamento para o cartão. Os pagamentos abatem as Faturas da mais antiga para a mais nova, então uma transferência manual para o cartão também conta. Pagamento parcial deixa o restante previsto no mesmo vencimento; compra tardia num ciclo já pago gera um novo pagamento só da diferença.
 

@@ -67,6 +67,14 @@ describe("faturas", () => {
     ]);
   });
 
+  it("valor atual conta parcelas futuras e compras, mas não a assinatura antes do dia da cobrança", () => {
+    createInstallmentPurchase(db, { description: "TV", installments: 3, firstDate: "2026-10-20", accountId: card, categoryId: null, mode: "parcela", valueCents: 40_000, firstPaid: true, today: TODAY });
+    createRecurrence(db, { kind: "despesa", description: "Streaming", amountCents: 4_000, accountId: card, categoryId: catId("Assinaturas"), frequency: "mensal", startDate: "2026-10-20", endDate: "2026-12-31" });
+    const [first] = invoices("2027-03-31");
+    expect([first.totalCents, first.currentCents]).toEqual([44_000, 40_000]); // TV (20/10, após hoje) conta; streaming (20/10) não
+    expect([first.remainingCents, first.currentRemainingCents]).toEqual([44_000, 40_000]);
+  });
+
   it("compras previstas (parcelas) e recorrentes no cartão entram nas faturas futuras", () => {
     createInstallmentPurchase(db, { description: "TV", installments: 3, firstDate: "2026-10-20", accountId: card, categoryId: null, mode: "parcela", valueCents: 40_000, firstPaid: true, today: TODAY });
     createRecurrence(db, { kind: "despesa", description: "Streaming", amountCents: 4_000, accountId: card, categoryId: catId("Assinaturas"), frequency: "mensal", startDate: "2026-10-12", endDate: "2026-12-31" });
