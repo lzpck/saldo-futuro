@@ -14,6 +14,7 @@ import type { Category } from "@/lib/repos/categories";
 import type { Transaction, TransactionKind, TransactionStatus } from "@/lib/repos/transactions";
 import { AccountOptions } from "@/components/account-options";
 import { defaultAccountId } from "@/lib/account-options";
+import { deriveStatus } from "@/lib/transaction-status";
 import { RETURN_PARAM } from "@/lib/return-to";
 import { MoneyInput } from "@/components/money-input";
 import { ModalField, useCloseOnDone } from "@/components/modal";
@@ -24,10 +25,13 @@ const KINDS: { value: TransactionKind; label: string }[] = [
   { value: "transferencia", label: "Transferência" },
 ];
 
-const STATUSES: { value: TransactionStatus; despesa: string; receita: string }[] = [
-  { value: "efetivado", despesa: "Já paguei", receita: "Já recebi" },
-  { value: "previsto", despesa: "Vou pagar", receita: "Vou receber" },
-];
+const STATUSES: { value: TransactionStatus }[] = [{ value: "efetivado" }, { value: "previsto" }];
+
+const KIND_ACTIVE: Record<TransactionKind, string> = {
+  despesa: "bg-expense text-surface-dim",
+  receita: "bg-income text-accent-fg",
+  transferencia: "bg-surface-container-highest text-fg",
+};
 
 type Repeat = "none" | "recorrente" | "parcelado";
 
@@ -65,6 +69,15 @@ export function TransactionForm({
   const [accountId, setAccountId] = useState<number>(
     existing?.accountId ?? initialAccountId ?? defaultAccountId(accounts) ?? 0,
   );
+  const [creditPicked, setCreditPicked] = useState(() => accounts.some((a) => a.id === accountId && isCard(a)));
+  // Transferência só move dinheiro entre contas: cartão fica de fora.
+  const credit = creditPicked && kind !== "transferencia";
+  const modeAccounts = accounts.filter((a) => isCard(a) === credit);
+  const hasCards = accounts.some((a) => isCard(a) && !a.archived);
+  function pickMode(toCredit: boolean) {
+    setCreditPicked(toCredit);
+    setAccountId(defaultAccountId(accounts.filter((a) => isCard(a) === toCredit)) ?? 0);
+  }
   const [amountText, setAmountText] = useState(existing ? formatMoneyField(existing.amountCents) : "");
   const [categoryId, setCategoryId] = useState<number | null>(existing?.categoryId ?? null);
   const benefitAccount = accounts.find((a) => a.id === accountId && isBenefit(a));
@@ -84,10 +97,11 @@ export function TransactionForm({
 
   // No cartão a compra já aconteceu: é sempre Efetivada, sem escolha. Só a ocorrência de uma
   // recorrência ainda não é compra: fica Prevista até a data chegar.
-  const cardLocked = !!onCard && kind !== "transferencia";
+  // Débito também não pergunta: data futura = Previsto, senão já aconteceu. Só a transferência escolhe.
+  const cardLocked = kind !== "transferencia";
   const recurring = activeRepeat === "recorrente" || !!occurrence || existing?.recurrenceId != null;
   const status: TransactionStatus = cardLocked
-    ? recurring && date > defaultDate ? "previsto" : "efetivado"
+    ? deriveStatus({ date, today: defaultDate, onCard: !!onCard, recurring, existing })
     : dateStatus;
   const cats = categories.filter((c) => c.kind === kind);
   const parents = cats.filter((c) => c.parentId === null);
@@ -130,7 +144,7 @@ export function TransactionForm({
             <label
               key={k.value}
               className={`cursor-pointer rounded-lg py-2 text-center text-sm transition ${
-                kind === k.value ? "bg-accent font-medium text-accent-fg" : "text-muted"
+                kind === k.value ? `font-medium ${KIND_ACTIVE[k.value]}` : "text-muted"
               }`}
             >
               <input
@@ -138,7 +152,11 @@ export function TransactionForm({
                 name="kind"
                 value={k.value}
                 checked={kind === k.value}
-                onChange={() => { setKind(k.value); setCategoryId(null); }}
+                onChange={() => {
+                  setKind(k.value);
+                  setCategoryId(null);
+                  if (k.value === "transferencia" && creditPicked) pickMode(false);
+                }}
                 className="sr-only"
               />
               {k.label}
@@ -157,7 +175,7 @@ export function TransactionForm({
           onValueChange={setAmountText}
           autoFocus
           required
-          className="input text-lg"
+          className={`input py-3 text-3xl font-semibold ${kind === "despesa" ? "text-expense" : kind === "receita" ? "text-income" : ""}`}
         />
       </div>
 
@@ -166,25 +184,70 @@ export function TransactionForm({
         <input id="description" name="description" defaultValue={existing?.description} required maxLength={120} className="input" />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      {kind !== "transferencia" && (
         <div>
-          <label htmlFor="date" className="label">{dateLabel}</label>
-          <input id="date" name="date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} required className="input" />
+          <label htmlFor="categoryId" className="label">Categoria</label>
+          <select id="categoryId" name="categoryId" value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value === "" ? null : Number(e.target.value))} className="input" key={kind}>
+            <option value="">Sem categoria</option>
+            {parents.map((p) => (
+              <optgroup key={p.id} label={`${p.icon} ${p.name}`}>
+                <option value={p.id}>{p.name}</option>
+                {cats.filter((c) => c.parentId === p.id).map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
+      )}
+
+      <div>
+        <label htmlFor="accountId" className="label">{kind === "transferencia" ? "Origem" : "Pago com"}</label>
+        {kind !== "transferencia" && (
+          <div role="radiogroup" aria-label="Forma de pagamento" className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+            {([false, true] as const).map((toCredit) => (
+              <button
+                key={String(toCredit)}
+                type="button"
+                role="radio"
+                aria-checked={credit === toCredit}
+                disabled={toCredit && !hasCards && !credit}
+                onClick={() => pickMode(toCredit)}
+                className={`rounded-lg py-2 text-center text-sm transition disabled:opacity-40 ${
+                  credit === toCredit ? "bg-surface font-medium text-fg ring-1 ring-line" : "text-muted"
+                }`}
+              >
+                {toCredit ? "Crédito" : "Débito"}
+              </button>
+            ))}
+          </div>
+        )}
+        <select id="accountId" name="accountId" value={accountId} onChange={(e) => setAccountId(Number(e.target.value))} required className="input">
+          <AccountOptions accounts={modeAccounts} />
+        </select>
+        {/* Linha sempre presente: trocar Débito/Crédito não faz o formulário pular. */}
+        <p className="mt-1.5 min-h-4 text-xs text-muted">
+          {onCard && kind !== "transferencia" && (kind === "receita"
+            ? "Estorno no cartão: abate a fatura em que cair."
+            : "Compra no cartão: entra na fatura do ciclo e só sai da sua conta no vencimento dela.")}
+        </p>
+      </div>
+
+      {kind === "transferencia" && (
         <div>
-          <label htmlFor="accountId" className="label">{kind === "transferencia" ? "Origem" : "Conta"}</label>
-          <select id="accountId" name="accountId" value={accountId} onChange={(e) => setAccountId(Number(e.target.value))} required className="input">
+          <label htmlFor="toAccountId" className="label">Destino</label>
+          <select id="toAccountId" name="toAccountId" defaultValue={existing?.toAccountId ?? ""} required className="input">
+            <option value="" disabled>Escolha…</option>
+            {/* Inclui cartões: transferir para um cartão é como se paga a fatura. */}
             <AccountOptions accounts={accounts} />
           </select>
         </div>
-      </div>
-      {onCard && kind !== "transferencia" && (
-        <p className="-mt-2 text-xs text-muted">
-          {kind === "receita"
-            ? "Estorno no cartão: abate a fatura em que cair."
-            : "Compra no cartão: entra na fatura do ciclo e só sai da sua conta no vencimento dela."}
-        </p>
       )}
+
+      <div>
+        <label htmlFor="date" className="label">{dateLabel}</label>
+        <input id="date" name="date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} required className="input" />
+      </div>
 
       {cardLocked ? (
         <input type="hidden" name="status" value={status} />
@@ -210,9 +273,7 @@ export function TransactionForm({
                 }}
                 className="sr-only"
               />
-              {kind === "transferencia"
-                ? s.value === "efetivado" ? "Já feita" : "Vou fazer"
-                : kind === "receita" ? s.receita : s.despesa}
+              {s.value === "efetivado" ? "Já feita" : "Vou fazer"}
             </label>
           ))}
         </div>
@@ -222,31 +283,6 @@ export function TransactionForm({
             : "Já aconteceu: muda o saldo atual."}
         </p>
       </fieldset>
-      )}
-
-      {kind === "transferencia" ? (
-        <div>
-          <label htmlFor="toAccountId" className="label">Destino</label>
-          <select id="toAccountId" name="toAccountId" defaultValue={existing?.toAccountId ?? ""} required className="input">
-            <option value="" disabled>Escolha…</option>
-            <AccountOptions accounts={accounts} />
-          </select>
-        </div>
-      ) : (
-        <div>
-          <label htmlFor="categoryId" className="label">Categoria</label>
-          <select id="categoryId" name="categoryId" value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value === "" ? null : Number(e.target.value))} className="input" key={kind}>
-            <option value="">Sem categoria</option>
-            {parents.map((p) => (
-              <optgroup key={p.id} label={`${p.icon} ${p.name}`}>
-                <option value={p.id}>{p.name}</option>
-                {cats.filter((c) => c.parentId === p.id).map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
       )}
 
       {canRepeat && (
