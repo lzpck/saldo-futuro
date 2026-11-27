@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MonthStepper, PageHeader, PageShell } from "@/components/page-shell";
 import { Amount } from "@/components/amount";
+import { OutlookTable } from "@/components/outlook-table";
 import { getDb } from "@/lib/db/connection";
 import { formatDateBR, monthLabel, shiftMonth, todayISO } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -472,6 +473,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           </div>
         )}
       </section>
+
+      <OutlookTable db={db} />
     </PageShell>
   );
 }
