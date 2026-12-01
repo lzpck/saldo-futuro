@@ -81,10 +81,10 @@ export function ProjectionChart({ days }: { days: DayBalance[] }) {
                 <clipPath id={`${id}-below`}><rect x="-1" y={zeroY} width="102" height={101 - zeroY} /></clipPath>
               </defs>
               {ticks.map((v) => (
-                <line key={v} x1="0" x2="100" y1={py(v)} y2={py(v)} stroke={v === 0 ? "var(--color-outline)" : "var(--color-outline-variant)"} strokeWidth="1" strokeDasharray={v === 0 ? undefined : "3 4"} vectorEffect="non-scaling-stroke" opacity={v === 0 ? 0.9 : 0.6} />
+                <line key={v} x1="0" x2="100" y1={py(v)} y2={py(v)} className={v === 0 ? "stroke-outline" : "stroke-outline-variant"} strokeWidth="1" strokeDasharray={v === 0 ? undefined : "3 4"} vectorEffect="non-scaling-stroke" opacity={v === 0 ? 0.9 : 0.6} />
               ))}
-              <polyline points={points} fill="none" stroke="var(--color-primary)" strokeWidth="3" strokeLinejoin="round" clipPath={`url(#${id}-above)`} vectorEffect="non-scaling-stroke" />
-              <polyline points={points} fill="none" stroke="var(--color-error)" strokeWidth="3" strokeLinejoin="round" clipPath={`url(#${id}-below)`} vectorEffect="non-scaling-stroke" />
+              <polyline points={points} fill="none" className="stroke-primary" strokeWidth="3" strokeLinejoin="round" clipPath={`url(#${id}-above)`} vectorEffect="non-scaling-stroke" />
+              <polyline points={points} fill="none" className="stroke-error" strokeWidth="3" strokeLinejoin="round" clipPath={`url(#${id}-below)`} vectorEffect="non-scaling-stroke" />
             </svg>
 
             {/* Marcas: hoje (círculo cheio), menor saldo (losango), fim (círculo vazado) */}
