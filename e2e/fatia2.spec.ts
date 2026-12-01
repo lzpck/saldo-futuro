@@ -66,7 +66,7 @@ test("previstos não mudam o saldo atual, mas entram na projeção por dia", asy
   await page.goto("/lancamentos");
   const hoje = page.locator("#hoje");
   await expect(hoje).toContainText("Luz atrasada");
-  await expect(hoje).toContainText("Pendente de confirmação");
+  await expect(hoje).toContainText("Em atraso");
   await expect(hoje).toContainText(/R\$\s3\.950,00/);
 
   // O previsto de amanhã pesa só a partir do seu dia (3.950 - 100).
@@ -81,7 +81,7 @@ test("efetivar um atrasado mantém a data e atualiza o saldo atual", async ({ pa
   await entrar(page);
   await page.goto("/lancamentos");
   await page.getByRole("button", { name: "Efetivar Luz atrasada" }).click();
-  await expect(page.locator("#hoje")).not.toContainText("Pendente de confirmação");
+  await expect(page.locator("#hoje")).not.toContainText("Em atraso");
 
   await page.goto("/");
   await expect(saldoTotal(page)).toHaveText(/R\$\s3\.950,00/);

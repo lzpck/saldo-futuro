@@ -20,13 +20,13 @@ const axis = (cents: number) => {
   return `${cents < 0 ? "-" : ""}R$ ${body}`;
 };
 
-function Tag({ x, y, text, fill, color }: { x: number; y: number; text: string; fill: string; color: string }) {
+function Tag({ x, y, text, box, ink }: { x: number; y: number; text: string; box: string; ink: string }) {
   const w = text.length * 5.8 + 16;
   const left = Math.min(Math.max(x - w / 2, PAD.left), W - PAD.right - w);
   return (
     <g>
-      <rect x={left} y={y} width={w} height={18} rx={4} fill={fill} />
-      <text x={left + w / 2} y={y + 12.5} fontSize={10} fontWeight={700} textAnchor="middle" fill={color}>
+      <rect x={left} y={y} width={w} height={18} rx={4} className={box} />
+      <text x={left + w / 2} y={y + 12.5} fontSize={10} fontWeight={700} textAnchor="middle" className={ink}>
         {text}
       </text>
     </g>
@@ -56,6 +56,10 @@ export function BalanceChart({ points }: { points: ChartPoint[] }) {
   const activePoint = active >= 0 ? points[active] : null;
   const baseY = g.zeroY ?? (g.min > 0 ? H - PAD.bottom : PAD.top);
   const bottomY = H - PAD.bottom;
+  const last = points[points.length - 1];
+  const summary =
+    `Saldo de fim de dia no mês. ${todayIdx >= 0 ? `Hoje: ${formatBRL(values[todayIdx])}. ` : ""}` +
+    `Menor saldo: ${formatBRL(values[lowIdx])} em ${dm(points[lowIdx].date)}. Último dia, ${dm(last.date)}: ${formatBRL(last.value)}.`;
 
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -80,22 +84,22 @@ export function BalanceChart({ points }: { points: ChartPoint[] }) {
 
   const line = (clip: string, color: string) => (
     <g clipPath={`url(#${uid}${clip})`}>
-      {dashed && <path d={dashed} fill="none" stroke={color} strokeWidth={3} strokeDasharray="6 6" strokeLinejoin="round" strokeLinecap="round" opacity={0.9} />}
-      {solid && <path d={solid} fill="none" stroke={color} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />}
+      {dashed && <path d={dashed} fill="none" className={color} strokeWidth={3} strokeDasharray="6 6" strokeLinejoin="round" strokeLinecap="round" opacity={0.9} />}
+      {solid && <path d={solid} fill="none" className={color} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />}
     </g>
   );
 
   return (
     <figure className="relative" aria-label="Gráfico do saldo de fim de dia no mês">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-56 w-full touch-pan-y overflow-visible" preserveAspectRatio="none" role="img" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-44 w-full touch-pan-y overflow-visible" preserveAspectRatio="none" role="img" aria-label={summary} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         <defs>
           <linearGradient id={`${uid}s`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#4edea3" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#4edea3" stopOpacity="0" />
+            <stop offset="0%" className="text-primary" stopColor="currentColor" stopOpacity="0.32" />
+            <stop offset="100%" className="text-primary" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
           <linearGradient id={`${uid}d`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#ffb4ab" stopOpacity="0" />
-            <stop offset="100%" stopColor="#ff7886" stopOpacity="0.35" />
+            <stop offset="0%" className="text-error" stopColor="currentColor" stopOpacity="0" />
+            <stop offset="100%" className="text-tertiary-container" stopColor="currentColor" stopOpacity="0.35" />
           </linearGradient>
           <clipPath id={`${uid}a`}>
             <rect x={0} y={0} width={W} height={baseY} />
@@ -112,56 +116,56 @@ export function BalanceChart({ points }: { points: ChartPoint[] }) {
               x2={W - PAD.right}
               y1={yOf(v)}
               y2={yOf(v)}
-              stroke={v === 0 ? "#86948a" : "#273647"}
+              className={v === 0 ? "stroke-outline" : "stroke-surface-container-highest"}
               strokeWidth={v === 0 ? 1.5 : 1}
               strokeDasharray={v === 0 ? undefined : "4 4"}
               opacity={v === 0 ? 0.65 : 1}
               vectorEffect="non-scaling-stroke"
             />
-            <text x={PAD.left - 8} y={yOf(v) + 3} fontSize={10} fontWeight={v === 0 ? 600 : 400} textAnchor="end" fill={v < 0 ? "#ffb4ab" : v === 0 ? "#d4e4fa" : "#86948a"}>
+            <text x={PAD.left - 8} y={yOf(v) + 3} fontSize={10} fontWeight={v === 0 ? 600 : 400} textAnchor="end" className={v < 0 ? "fill-error" : v === 0 ? "fill-on-surface" : "fill-on-surface-variant"}>
               {v === 0 ? "R$ 0" : axis(v)}
             </text>
           </g>
         ))}
 
         {todayIdx >= 0 && (
-          <line x1={g.x[todayIdx]} x2={g.x[todayIdx]} y1={PAD.top - 12} y2={bottomY + 6} stroke="#4edea3" strokeWidth={1.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+          <line x1={g.x[todayIdx]} x2={g.x[todayIdx]} y1={PAD.top - 12} y2={bottomY + 6} className="stroke-primary" strokeWidth={1.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
         )}
 
         <path d={area} fill={`url(#${uid}s)`} clipPath={`url(#${uid}a)`} />
         <path d={area} fill={`url(#${uid}d)`} clipPath={`url(#${uid}b)`} />
-        {line("a", "#4edea3")}
-        {line("b", "#ff7886")}
+        {line("a", "stroke-primary")}
+        {line("b", "stroke-tertiary-container")}
 
         {!flat && jumpIdx > 0 && jumpIdx !== lowIdx && jumpIdx !== todayIdx && (
           <g>
-            <circle cx={g.x[jumpIdx]} cy={g.y[jumpIdx]} r={5} fill="#6ffbbe" stroke="#051424" strokeWidth={2} />
+            <circle cx={g.x[jumpIdx]} cy={g.y[jumpIdx]} r={5} className="fill-primary-fixed stroke-surface-dim" strokeWidth={2} />
             <Tag
               x={g.x[jumpIdx]}
               y={g.y[jumpIdx] - 26}
               text={`${dm(points[jumpIdx].date)} · ${values[jumpIdx] - values[jumpIdx - 1] > 0 ? "+" : ""}${formatBRL(values[jumpIdx] - values[jumpIdx - 1])}`}
-              fill="#122131"
-              color={values[jumpIdx] - values[jumpIdx - 1] > 0 ? "#4edea3" : "#ffb2b7"}
+              box="fill-surface-container"
+              ink={values[jumpIdx] - values[jumpIdx - 1] > 0 ? "fill-primary" : "fill-tertiary"}
             />
           </g>
         )}
         {todayIdx >= 0 && (
           <g>
-            <circle cx={g.x[todayIdx]} cy={g.y[todayIdx]} r={6} fill="#4edea3" stroke="#051424" strokeWidth={2.5} />
-            <Tag x={g.x[todayIdx]} y={g.y[todayIdx] + 12} text={`Hoje: ${formatBRL(values[todayIdx])}`} fill="#00422b" color="#4edea3" />
+            <circle cx={g.x[todayIdx]} cy={g.y[todayIdx]} r={6} className="fill-primary stroke-surface-dim" strokeWidth={2.5} />
+            <Tag x={g.x[todayIdx]} y={g.y[todayIdx] + 12} text={`Hoje: ${formatBRL(values[todayIdx])}`} box="fill-on-primary-container" ink="fill-primary" />
           </g>
         )}
         {!flat && lowIdx !== todayIdx && (
           <g>
-            <circle cx={g.x[lowIdx]} cy={g.y[lowIdx]} r={6} fill="#ff7886" stroke="#051424" strokeWidth={2.5} />
-            <Tag x={g.x[lowIdx]} y={g.y[lowIdx] + 12} text={`${dm(points[lowIdx].date)} · Menor: ${formatBRL(values[lowIdx])}`} fill="#93000a" color="#ffdad6" />
+            <circle cx={g.x[lowIdx]} cy={g.y[lowIdx]} r={6} className="fill-tertiary-container stroke-surface-dim" strokeWidth={2.5} />
+            <Tag x={g.x[lowIdx]} y={g.y[lowIdx] + 12} text={`${dm(points[lowIdx].date)} · Menor: ${formatBRL(values[lowIdx])}`} box="fill-error-container" ink="fill-on-error-container" />
           </g>
         )}
 
         {active >= 0 && hover !== null && (
           <g>
-            <line x1={g.x[active]} x2={g.x[active]} y1={PAD.top - 12} y2={bottomY + 6} stroke="#86948a" strokeWidth={1} opacity={0.5} vectorEffect="non-scaling-stroke" />
-            <circle cx={g.x[active]} cy={g.y[active]} r={5} fill="#d4e4fa" stroke="#051424" strokeWidth={2} />
+            <line x1={g.x[active]} x2={g.x[active]} y1={PAD.top - 12} y2={bottomY + 6} className="stroke-outline" strokeWidth={1} opacity={0.5} vectorEffect="non-scaling-stroke" />
+            <circle cx={g.x[active]} cy={g.y[active]} r={5} className="fill-on-surface stroke-surface-dim" strokeWidth={2} />
           </g>
         )}
       </svg>

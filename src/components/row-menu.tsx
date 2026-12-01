@@ -14,33 +14,45 @@ export function RowMenu({ label, editHref, skipping, children }: { label: string
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
     <div ref={ref} className="relative">
       <button
+        ref={trigger}
         type="button"
         aria-label={`Ações para ${label}`}
+        aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface max-sm:h-11 max-sm:w-11"
       >
-        <span className={icon}>more_horiz</span>
+        <span aria-hidden className={icon}>more_horiz</span>
       </button>
 
       {open && !confirming && (
-        <div role="menu" className="absolute right-0 top-9 z-30 min-w-[190px] rounded-xl bg-surface-container-high p-1.5 text-on-surface shadow-2xl backdrop-blur-md">
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 min-w-[190px] rounded-xl bg-surface-container-highest p-1.5 text-on-surface shadow-lg shadow-black/40">
           <Link href={editHref} role="menuitem" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-body-sm font-body-sm transition-colors hover:bg-surface-container">
-            <span className={`${icon} text-[18px] text-on-surface-variant`}>edit</span>
-            <span>Editar Lançamento</span>
+            <span aria-hidden className={`${icon} text-[18px] text-on-surface-variant`}>edit</span>
+            <span>Editar</span>
           </Link>
           <div className="my-1 h-px bg-surface-container-highest" />
           <button
@@ -52,8 +64,8 @@ export function RowMenu({ label, editHref, skipping, children }: { label: string
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-body-sm font-body-sm text-error transition-colors hover:bg-error-container/30"
           >
-            <span className={`${icon} text-[18px] text-error`}>delete_forever</span>
-            <span>{skipping ? "Pular Ocorrência" : "Excluir com Confirmação"}</span>
+            <span aria-hidden className={`${icon} text-[18px] text-error`}>delete_forever</span>
+            <span>{skipping ? "Pular ocorrência" : "Excluir"}</span>
           </button>
         </div>
       )}
@@ -61,12 +73,12 @@ export function RowMenu({ label, editHref, skipping, children }: { label: string
       {confirming && (
         <ConfirmDialog
           label="Confirmar exclusão"
-          title={skipping ? "Pular ocorrência" : "Confirmar Exclusão"}
-          subtitle="Esta ação recalculará a curva de projeção financeira."
+          title={skipping ? "Pular ocorrência" : "Excluir lançamento"}
+          subtitle="O saldo previsto será recalculado."
           description={
             skipping
-              ? "Só esta ocorrência deixa de valer; as demais continuam. Ela sai dos fluxos de caixa futuros e do saldo previsto."
-              : "Tem certeza de que deseja remover este lançamento? Ele será desvinculado dos fluxos de caixa futuros e do saldo previsto."
+              ? "Só esta ocorrência deixa de valer; as demais continuam. Ela sai do saldo previsto."
+              : "Remover este lançamento? Ele sai do saldo previsto."
           }
           onCancel={() => setConfirming(false)}
         >

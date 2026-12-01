@@ -57,12 +57,12 @@ export function Modal({ title, children }: { title: string; children: ReactNode 
               type="button"
               aria-label="Fechar"
               onClick={close}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
             >
               <span aria-hidden className={icon}>close</span>
             </button>
           </div>
-          <div className="space-y-4 overflow-y-auto px-5 pb-5 [&_.card]:border-0 [&_.card]:bg-transparent [&_.card]:p-0">{children}</div>
+          <div className="space-y-4 overflow-y-auto px-5 pb-5 [&_.card]:border-0 [&_.card]:bg-transparent [&_.card]:p-0 [&_.form-footer]:sticky [&_.form-footer]:bottom-0 [&_.form-footer]:-mx-5 [&_.form-footer]:-mb-5 [&_.form-footer]:bg-surface-container-high [&_.form-footer]:px-5 [&_.form-footer]:pb-5 [&_.form-footer]:pt-3">{children}</div>
         </div>
       </div>
     </ModalContext.Provider>

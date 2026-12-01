@@ -27,10 +27,12 @@ const KINDS: { value: TransactionKind; label: string }[] = [
 
 const STATUSES: { value: TransactionStatus }[] = [{ value: "efetivado" }, { value: "previsto" }];
 
-const KIND_ACTIVE: Record<TransactionKind, string> = {
-  despesa: "bg-expense text-surface-dim",
-  receita: "bg-income text-accent-fg",
-  transferencia: "bg-surface-container-highest text-fg",
+// Seletor neutro: só um ponto colorido distingue o tipo, para o botão de salvar continuar sendo o destaque.
+const SEGMENT_ON = "bg-surface-container-highest font-medium text-on-surface ring-1 ring-outline-variant";
+const KIND_DOT: Record<TransactionKind, string> = {
+  despesa: "bg-tertiary-container",
+  receita: "bg-primary",
+  transferencia: "bg-secondary",
 };
 
 type Repeat = "none" | "recorrente" | "parcelado";
@@ -134,17 +136,17 @@ export function TransactionForm({
       {occurrence ? (
         <>
           <input type="hidden" name="kind" value={kind} />
-          <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-xs text-muted">
+          <p className="rounded-xl bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface-variant">
             Você está editando só esta ocorrência da recorrência. As outras não mudam.
           </p>
         </>
       ) : (
-        <div role="radiogroup" aria-label="Tipo" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+        <div role="radiogroup" aria-label="Tipo" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-container-low p-1">
           {KINDS.map((k) => (
             <label
               key={k.value}
-              className={`cursor-pointer rounded-lg py-2 text-center text-sm transition ${
-                kind === k.value ? `font-medium ${KIND_ACTIVE[k.value]}` : "text-muted"
+              className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-center text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${
+                kind === k.value ? SEGMENT_ON : "text-on-surface-variant"
               }`}
             >
               <input
@@ -159,6 +161,7 @@ export function TransactionForm({
                 }}
                 className="sr-only"
               />
+              <span aria-hidden className={`h-2 w-2 rounded-full ${KIND_DOT[k.value]}`} />
               {k.label}
             </label>
           ))}
@@ -175,7 +178,7 @@ export function TransactionForm({
           onValueChange={setAmountText}
           autoFocus
           required
-          className={`input py-3 text-3xl font-semibold ${kind === "despesa" ? "text-expense" : kind === "receita" ? "text-income" : ""}`}
+          className={`input py-3 text-3xl font-semibold ${kind === "despesa" ? "text-tertiary" : kind === "receita" ? "text-primary" : ""}`}
         />
       </div>
 
@@ -204,7 +207,7 @@ export function TransactionForm({
       <div>
         <label htmlFor="accountId" className="label">{kind === "transferencia" ? "Origem" : "Pago com"}</label>
         {kind !== "transferencia" && (
-          <div role="radiogroup" aria-label="Forma de pagamento" className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+          <div role="radiogroup" aria-label="Forma de pagamento" className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-surface-container-low p-1">
             {([false, true] as const).map((toCredit) => (
               <button
                 key={String(toCredit)}
@@ -213,8 +216,8 @@ export function TransactionForm({
                 aria-checked={credit === toCredit}
                 disabled={toCredit && !hasCards && !credit}
                 onClick={() => pickMode(toCredit)}
-                className={`rounded-lg py-2 text-center text-sm transition disabled:opacity-40 ${
-                  credit === toCredit ? "bg-surface font-medium text-fg ring-1 ring-line" : "text-muted"
+                className={`min-h-11 rounded-lg py-2 text-center text-sm transition disabled:opacity-40 ${
+                  credit === toCredit ? SEGMENT_ON : "text-on-surface-variant"
                 }`}
               >
                 {toCredit ? "Crédito" : "Débito"}
@@ -226,10 +229,11 @@ export function TransactionForm({
           <AccountOptions accounts={modeAccounts} />
         </select>
         {/* Linha sempre presente: trocar Débito/Crédito não faz o formulário pular. */}
-        <p className="mt-1.5 min-h-4 text-xs text-muted">
+        <p className="mt-1.5 min-h-4 text-xs text-on-surface-variant">
           {onCard && kind !== "transferencia" && (kind === "receita"
             ? "Estorno no cartão: abate a fatura em que cair."
             : "Compra no cartão: entra na fatura do ciclo e só sai da sua conta no vencimento dela.")}
+          {!hasCards && !credit && kind !== "transferencia" && "Para lançar no crédito, cadastre um cartão em Contas."}
         </p>
       </div>
 
@@ -254,12 +258,12 @@ export function TransactionForm({
       ) : (
       <fieldset>
         <legend className="label">{activeRepeat === "none" ? "Situação" : activeRepeat === "parcelado" ? "Situação da 1ª parcela" : "Situação da 1ª ocorrência"}</legend>
-        <div role="radiogroup" className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+        <div role="radiogroup" className="grid grid-cols-2 gap-1 rounded-xl bg-surface-container-low p-1">
           {STATUSES.map((s) => (
             <label
               key={s.value}
-              className={`cursor-pointer rounded-lg py-2 text-center text-sm transition ${
-                status === s.value ? "bg-surface font-medium text-fg ring-1 ring-line" : "text-muted"
+              className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg py-2 text-center text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${
+                status === s.value ? SEGMENT_ON : "text-on-surface-variant"
               }`}
             >
               <input
@@ -277,7 +281,7 @@ export function TransactionForm({
             </label>
           ))}
         </div>
-        <p className="mt-1.5 text-xs text-muted">
+        <p className="mt-1.5 text-xs text-on-surface-variant">
           {status === "previsto"
             ? "Entra na projeção de saldo, mas ainda não muda o saldo atual."
             : "Já aconteceu: muda o saldo atual."}
@@ -286,7 +290,7 @@ export function TransactionForm({
       )}
 
       {canRepeat && (
-        <div className="space-y-3 rounded-xl border border-line p-3.5">
+        <div className="space-y-3 rounded-xl border border-outline-variant/60 p-3.5">
           <div>
             <label htmlFor="repeat" className="label">Repetição</label>
             <select id="repeat" name="repeat" value={activeRepeat} onChange={(e) => setRepeat(e.target.value as Repeat)} className="input">
@@ -315,14 +319,14 @@ export function TransactionForm({
                 <input id="endDate" name="endDate" type="date" className="input" />
               </div>
               {date < defaultDate && (
-                <p className="col-span-2 text-xs text-expense">
+                <p className="col-span-2 text-xs text-error">
                   Com início no passado, as ocorrências que já venceram ficam Em atraso até você efetivá-las ou pulá-las.
                 </p>
               )}
               {isVariable && (
                 <fieldset className="col-span-2">
                   <legend className="label">Valores dos últimos meses (opcional)</legend>
-                  <p className="mb-2 text-xs text-muted">
+                  <p className="mb-2 text-xs text-on-surface-variant">
                     Meses anteriores ao atual. Preencha só os que souber. Ajuda a prever desde o primeiro dia; não cria lançamentos nem muda o saldo.
                   </p>
                   <SeedFields
@@ -371,7 +375,7 @@ export function TransactionForm({
                 </select>
               </div>
               {firstNo > 1 && (
-                <p className="col-span-3 text-xs text-muted">
+                <p className="col-span-3 text-xs text-on-surface-variant">
                   Compra em andamento: só as parcelas da {firstNo}ª em diante serão lançadas. Informe o vencimento da 1ª parcela da compra original{date ? `; a ${firstNo}ª cai em ${formatDateBR(addMonthsClamped(date, firstNo - 1))}` : ""}.
                 </p>
               )}
@@ -384,17 +388,19 @@ export function TransactionForm({
         <p key={w} role="status" className="rounded-xl bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-400">⚠ {w}</p>
       ))}
       {state?.error && <p className="error">{state.error}</p>}
-      <button type="submit" disabled={pending || closing} className="btn btn-primary w-full">
-        {pending
-          ? "Salvando…"
-          : existing || occurrence
-            ? "Salvar alterações"
-            : activeRepeat === "recorrente"
-              ? "Criar recorrência"
-              : activeRepeat === "parcelado"
-                ? "Criar compra parcelada"
-                : "Adicionar lançamento"}
-      </button>
+      <div className="form-footer">
+        <button type="submit" disabled={pending || closing} className="btn btn-primary min-h-11 w-full">
+          {pending
+            ? "Salvando…"
+            : existing || occurrence
+              ? "Salvar alterações"
+              : activeRepeat === "recorrente"
+                ? "Criar recorrência"
+                : activeRepeat === "parcelado"
+                  ? "Criar compra parcelada"
+                  : "Adicionar lançamento"}
+        </button>
+      </div>
     </form>
   );
 }

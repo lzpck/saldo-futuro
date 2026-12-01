@@ -213,5 +213,5 @@ test("atrasadas aparecem no Resumo e são efetivadas pela lista de Lançamentos"
 
   await page.goto("/lancamentos", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Efetivar Boleto antigo" }).click();
-  await expect(page.locator("#hoje")).not.toContainText("Pendente de confirmação");
+  await expect(page.locator("#hoje")).not.toContainText("Em atraso");
 });

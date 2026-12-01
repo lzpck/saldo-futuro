@@ -69,8 +69,8 @@
   --text-label-md: 12px;
   --text-label-md--line-height: 16px;
   --text-label-md--font-weight: 600;
-  --text-label-sm: 11px;
-  --text-label-sm--line-height: 14px;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
   --text-label-sm--font-weight: 500;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
