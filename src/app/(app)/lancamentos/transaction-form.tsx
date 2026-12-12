@@ -72,10 +72,12 @@ export function TransactionForm({
     existing?.accountId ?? initialAccountId ?? defaultAccountId(accounts) ?? 0,
   );
   const [creditPicked, setCreditPicked] = useState(() => accounts.some((a) => a.id === accountId && isCard(a)));
-  // Transferência só move dinheiro entre contas: cartão fica de fora.
-  const credit = creditPicked && kind !== "transferencia";
-  const modeAccounts = accounts.filter((a) => isCard(a) === credit);
+  // Transferência só move dinheiro entre contas: cartão fica de fora. Receita não escolhe Débito/Crédito:
+  // cai numa conta e, se for um estorno, o cartão está na mesma lista.
+  const credit = creditPicked && kind === "despesa";
+  const modeAccounts = kind === "receita" ? accounts : accounts.filter((a) => isCard(a) === credit);
   const hasCards = accounts.some((a) => isCard(a) && !a.archived);
+  const showMode = kind === "despesa";
   function pickMode(toCredit: boolean) {
     setCreditPicked(toCredit);
     setAccountId(defaultAccountId(accounts.filter((a) => isCard(a) === toCredit)) ?? 0);
@@ -157,7 +159,7 @@ export function TransactionForm({
                 onChange={() => {
                   setKind(k.value);
                   setCategoryId(null);
-                  if (k.value === "transferencia" && creditPicked) pickMode(false);
+                  if (k.value !== "despesa" && accounts.some((a) => a.id === accountId && isCard(a))) pickMode(false);
                 }}
                 className="sr-only"
               />
@@ -205,8 +207,8 @@ export function TransactionForm({
       )}
 
       <div>
-        <label htmlFor="accountId" className="label">{kind === "transferencia" ? "Origem" : "Pago com"}</label>
-        {kind !== "transferencia" && (
+        <label htmlFor="accountId" className="label">{kind === "transferencia" ? "Origem" : kind === "receita" ? "Recebido em" : "Pago com"}</label>
+        {showMode && (
           <div role="radiogroup" aria-label="Forma de pagamento" className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-surface-container-low p-1">
             {([false, true] as const).map((toCredit) => (
               <button
@@ -233,7 +235,7 @@ export function TransactionForm({
           {onCard && kind !== "transferencia" && (kind === "receita"
             ? "Estorno no cartão: abate a fatura em que cair."
             : "Compra no cartão: entra na fatura do ciclo e só sai da sua conta no vencimento dela.")}
-          {!hasCards && !credit && kind !== "transferencia" && "Para lançar no crédito, cadastre um cartão em Contas."}
+          {!hasCards && !credit && kind === "despesa" && "Para lançar no crédito, cadastre um cartão em Contas."}
         </p>
       </div>
 
@@ -385,7 +387,7 @@ export function TransactionForm({
       )}
 
       {warnings.map((w) => (
-        <p key={w} role="status" className="rounded-xl bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-400">⚠ {w}</p>
+        <p key={w} role="status" className="rounded-lg border border-warning/30 bg-warning-container px-3.5 py-2.5 text-xs font-semibold text-on-warning-container">⚠ {w}</p>
       ))}
       {state?.error && <p className="error">{state.error}</p>}
       <div className="form-footer">

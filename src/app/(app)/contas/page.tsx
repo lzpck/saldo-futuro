@@ -5,7 +5,6 @@ import { Amount } from "@/components/amount";
 import { PageHeader, PageShell, PANEL, PRIMARY_ACTION } from "@/components/page-shell";
 import {
   SHORTFALL_HORIZON_DAYS,
-  accountHue,
   accountOutlooks,
   closingText,
   creditUsage,
@@ -63,7 +62,7 @@ function FavoriteStar({ id, favorite }: { id: number; favorite: boolean }) {
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="favorite" value={favorite ? "0" : "1"} />
       <button
-        className={`px-1 text-xl leading-none ${favorite ? "text-amber-400" : "text-on-surface-variant"}`}
+        className={`px-1 text-xl leading-none ${favorite ? "text-warning" : "text-on-surface-variant"}`}
         aria-label={favorite ? "Remover dos favoritos" : "Marcar como favorita"}
         aria-pressed={favorite}
         title={favorite ? "Favorita: aparece primeiro nos seletores. Clique para remover." : "Marcar como favorita: aparece primeiro nos seletores e vem pré-selecionada em novos lançamentos."}
@@ -74,14 +73,9 @@ function FavoriteStar({ id, favorite }: { id: number; favorite: boolean }) {
   );
 }
 
-function KindIcon({ name, kind }: { name: string; kind: AccountKind }) {
-  const hue = accountHue(name);
+function KindIcon({ kind }: { kind: AccountKind }) {
   return (
-    <span
-      aria-hidden
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-      style={{ backgroundColor: `hsl(${hue} 55% 50% / 0.18)`, color: `hsl(${hue} 80% 75%)` }}
-    >
+    <span aria-hidden className={`chip-cedula cedula-${kind} h-10 w-10`}>
       <span className={`${icon} text-[22px]`}>{KIND_ICON[kind]}</span>
     </span>
   );
@@ -108,7 +102,7 @@ function Row({
       <div className="flex items-center gap-3">
         <FavoriteStar id={account.id} favorite={account.favorite} />
         <Link href={href} className="flex min-w-0 flex-1 items-center gap-3" title={isCard(account) ? "Abrir as faturas" : "Abrir o extrato em Lançamentos"}>
-          <KindIcon name={account.name} kind={account.kind} />
+          <KindIcon kind={account.kind} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-body-md text-body-md font-semibold">{account.name}</p>
             <p className={SECONDARY}>{subtitle}</p>
@@ -143,7 +137,7 @@ function Section({ title, hint, action, children }: { title: string; hint?: Reac
 function Stat({ label, value, note, strong }: { label: string; value: ReactNode; note?: string; strong?: boolean }) {
   return (
     <div className={`rounded-lg p-4 ${strong ? "bg-surface-container-high" : "bg-surface-container-low"}`}>
-      <p className="font-label-sm text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant">{label}</p>
+      <p className="font-label-sm text-label-sm font-semibold text-on-surface-variant">{label}</p>
       <p className={`mt-1 ${strong ? "text-headline-lg font-headline-lg text-primary" : "text-headline-md font-headline-md"}`}>{value}</p>
       {note && <p className="mt-1 text-xs text-on-surface-variant">{note}</p>}
     </div>
@@ -151,7 +145,7 @@ function Stat({ label, value, note, strong }: { label: string; value: ReactNode;
 }
 
 function Bar({ percent, tone }: { percent: number; tone: "ok" | "warn" | "bad" }) {
-  const color = { ok: "bg-primary", warn: "bg-amber-400", bad: "bg-error" }[tone];
+  const color = { ok: "bg-primary", warn: "bg-warning", bad: "bg-error" }[tone];
   return (
     <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-highest" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full rounded-full ${color}`} style={{ width: `${percent}%` }} />
@@ -241,7 +235,7 @@ export default function AccountsPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Contas Bancárias"
+        title="Contas"
         subtitle="Onde está o seu dinheiro, o que as faturas vão levar e quanto sobra depois."
         actions={
           <Link href="/contas/nova" className={PRIMARY_ACTION}>
@@ -265,12 +259,9 @@ export default function AccountsPage() {
       )}
 
       <section className={PANEL} aria-label="Resumo do patrimônio">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Stat label="Saldo total" value={<Amount cents={availableCents} />} note="Só contas do dia a dia, sem benefício nem guardado" />
-          <Stat label="Benefício" value={<Amount cents={benefitCents} />} note="Uso restrito" />
-          <Stat label="Guardado" value={<Amount cents={savedCents} />} note="Caixinhas" />
-          <Stat label="Faturas" value={<Amount cents={invoicesCents} />} note="Cartões, a pagar" />
-          <div className="col-span-2 lg:col-span-1">
+          <div>
             <Stat strong label="Patrimônio líquido" value={<Amount cents={netCents} />} note="Disponível + benefício + guardado − faturas" />
           </div>
         </div>
@@ -433,7 +424,7 @@ export default function AccountsPage() {
           <ul className="mt-4 space-y-2">
             {archived.map((a) => (
               <li key={a.id} className="flex items-center gap-3 rounded-xl bg-surface-container-low p-3 opacity-80">
-                <KindIcon name={a.name} kind={a.kind} />
+                <KindIcon kind={a.kind} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-body-md text-body-md">{a.name}</p>
                   <p className={SECONDARY}>{ACCOUNT_KIND_LABEL[a.kind]}</p>

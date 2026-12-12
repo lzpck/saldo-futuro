@@ -13,13 +13,13 @@ export function AppMain({ children }: { children: ReactNode }) {
   if (!inModal && wide !== isWide) setWide(isWide);
   if (wide) {
     return (
-      <main className="pb-28 md:ml-64 md:pb-10">
+      <main className="pb-28 md:ml-60 md:pb-10">
         {children}
       </main>
     );
   }
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 md:ml-64 md:max-w-none md:px-10 md:pb-10 md:pt-10">
+    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 md:ml-60 md:max-w-none md:px-10 md:pb-10 md:pt-10">
       <div className="mx-auto max-w-4xl">{children}</div>
     </main>
   );

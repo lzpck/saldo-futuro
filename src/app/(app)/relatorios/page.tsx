@@ -85,21 +85,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   const segOn = "rounded-lg bg-surface-container-highest px-3 py-1.5 font-label-md text-label-md font-semibold text-primary";
   const segOff = "rounded-lg px-3 py-1.5 font-label-md text-label-md text-on-surface-variant hover:text-on-surface";
 
-  const swing = [...r.rows]
-    .filter((x) => x.variation?.kind === "pct" && isBigVariation(x.variation))
-    .sort((a, b) => Math.abs(b.variation!.percent) - Math.abs(a.variation!.percent))
-    .slice(0, 3);
-  const newOnes = r.rows.filter((x) => x.variation?.kind === "new").slice(0, 3);
-
-  const { result, nature } = r;
-  const balance = result.incomeCents - result.expenseCents;
-  const savings = result.incomeCents > 0 ? (balance / result.incomeCents) * 100 : null;
-  const natureParts = [
-    { name: "Recorrentes", cents: nature.recurring, color: "#818cf8" },
-    { name: "Parceladas", cents: nature.installment, color: "#c084fc" },
-    { name: "Pontuais", cents: nature.oneOff, color: "#fbbf24" },
-  ];
-
   const axis = niceAxis(Math.max(...r.chart.map((m) => m.realizedCents + m.plannedCents), 0));
   const seriesColor = r.series ? r.rows.find((x) => x.categoryId === r.series!.categoryId)!.color : "#4edea3";
   const seriesName = r.series ? r.series.name : `${label} totais`;
@@ -133,7 +118,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
         }
       >
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por conta ou cartão">
-          <span className="mr-1 flex items-center gap-1 font-label-sm text-label-sm font-semibold uppercase text-on-surface-variant">
+          <span className="mr-1 flex items-center gap-1 font-label-sm text-label-sm font-semibold text-on-surface-variant">
             <span aria-hidden className={`${iconCls} text-[16px] text-secondary`}>account_balance_wallet</span>
             Conta ou cartão:
           </span>
@@ -154,7 +139,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 id="total-periodo" className="rounded-lg bg-surface-container-high px-2.5 py-1 font-label-sm text-label-sm uppercase tracking-wide text-on-surface-variant">
+              <h2 id="total-periodo" className="rounded-lg bg-surface-container-high px-2.5 py-1 font-label-sm text-label-sm text-on-surface-variant">
                 {label} {p.period === "mes" ? "do mês" : "do período"}
               </h2>
               <span className="flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant">
@@ -217,95 +202,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
               </span>
             </Link>
           </div>
-        </div>
-      </section>
-
-      {/* Leituras do período */}
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-3" aria-label="Leituras do período">
-        <div className="flex flex-col justify-between rounded-xl bg-surface-container p-5 shadow-md">
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-label-md text-label-md uppercase tracking-wider text-secondary">Natureza do gasto</span>
-              <span aria-hidden className={`${iconCls} text-[20px] text-secondary`}>pie_chart</span>
-            </div>
-            <h2 className="font-headline-md text-headline-md">Recorrente, parcelado e pontual</h2>
-            <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
-              {r.biggestInstallment
-                ? `Maior parcela: ${r.biggestInstallment.description}${r.biggestInstallment.installmentNo ? ` (${r.biggestInstallment.installmentNo}/${r.biggestInstallment.installmentTotal})` : ""}, ${formatBRL(r.biggestInstallment.amountCents)}.`
-                : "Separa o que se repete todo mês do que foi uma compra isolada."}
-            </p>
-            <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-container-highest" role="img" aria-label={natureParts.map((n) => `${n.name} ${formatBRL(n.cents)}`).join(", ")}>
-              {natureParts.map((n) => (
-                <div key={n.name} className="h-full" style={{ width: `${nature.total > 0 ? (n.cents / nature.total) * 100 : 0}%`, background: n.color }} />
-              ))}
-            </div>
-          </div>
-          <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-outline-variant/30 pt-3">
-            {natureParts.map((n) => (
-              <div key={n.name}>
-                <dt className="flex items-center gap-1.5 font-label-sm text-label-sm text-on-surface-variant">
-                  <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: n.color }} />
-                  {n.name}
-                </dt>
-                <dd className="mt-0.5 font-body-md text-body-md font-bold">{formatBRL(n.cents)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl bg-surface-container p-5 shadow-md">
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-label-md text-label-md uppercase tracking-wider text-secondary">Resultado do período</span>
-              <span aria-hidden className={`${iconCls} text-[20px] text-primary`}>savings</span>
-            </div>
-            <h2 className="font-headline-md text-headline-md">Taxa de poupança</h2>
-            <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
-              Receitas {formatBRL(result.incomeCents)} menos despesas {formatBRL(result.expenseCents)}{p.includePlanned ? ", com previstos" : ""}.
-            </p>
-            <div className="mt-3 flex items-center justify-between rounded-lg bg-surface-container-high px-3 py-2">
-              <span className="font-label-sm text-label-sm text-on-surface-variant">{balance >= 0 ? "Superávit" : "Déficit"}</span>
-              <span className={`font-body-lg text-body-lg font-bold ${balance >= 0 ? "text-primary" : "text-tertiary"}`}>
-                {balance > 0 && "+"}
-                {formatBRL(balance)}
-              </span>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-outline-variant/30 pt-3">
-            <div>
-              <span className="block font-label-sm text-label-sm text-on-surface-variant">Taxa de poupança</span>
-              <span className={`mt-0.5 block font-headline-md text-headline-md font-bold ${savings === null ? "" : savings >= 0 ? "text-primary" : "text-tertiary"}`}>{savings === null ? "—" : pct1(savings)}</span>
-            </div>
-            <div>
-              <span className="block font-label-sm text-label-sm text-on-surface-variant">Só o realizado</span>
-              <span className="mt-0.5 block font-body-lg text-body-lg font-bold">{formatBRL(result.incomeRealizedCents - result.expenseRealizedCents)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl bg-surface-container p-5 shadow-md">
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-label-md text-label-md uppercase tracking-wider text-secondary">O que mais mudou</span>
-              <span aria-hidden className={`${iconCls} text-[20px] text-tertiary-container`}>warning</span>
-            </div>
-            <h2 className="font-headline-md text-headline-md">Maiores variações</h2>
-            <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
-              {r.partial ? `Até o dia ${Number(r.cmpTo.slice(8))} nos dois períodos (${dm(r.range.prevFrom)} a ${dm(r.prevTo)} antes).` : "Período inteiro contra o período anterior inteiro."}
-            </p>
-          </div>
-          <ul className="mt-4 divide-y divide-outline-variant/20 border-t border-outline-variant/30">
-            {[...swing, ...newOnes].slice(0, 4).map((x) => (
-              <li key={`${x.categoryId}-${x.name}`} className="flex items-center justify-between gap-2 py-2 font-body-sm text-body-sm">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-sm" style={solid(x.color)} />
-                  <span className="truncate">{x.name}</span>
-                </span>
-                <VarBadge expenses={expenses} v={x.variation} />
-              </li>
-            ))}
-            {swing.length + newOnes.length === 0 && <li className="py-2 font-body-sm text-body-sm text-on-surface-variant">Nada variou muito.</li>}
-          </ul>
         </div>
       </section>
 
@@ -525,8 +421,8 @@ function CategoryRow({
           <span className="min-w-0">
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-body-md text-body-md font-bold">{row.name}</span>
-              {row.mostlyInstallment && <span className="rounded bg-purple-950 px-1.5 py-0.5 font-label-sm text-[10px] font-semibold uppercase text-purple-300">Parcelado</span>}
-              {recurring && <span className="rounded bg-indigo-950 px-1.5 py-0.5 font-label-sm text-[10px] font-semibold uppercase text-indigo-300">Recorrente</span>}
+              {row.mostlyInstallment && <span className="rounded bg-cedula-cartao/12 px-1.5 py-0.5 font-label-sm text-[11px] font-bold text-cedula-cartao">Parcelado</span>}
+              {recurring && <span className="rounded bg-cedula-corrente/12 px-1.5 py-0.5 font-label-sm text-[11px] font-bold text-cedula-corrente">Recorrente</span>}
             </span>
             {subtitle && <span className="block truncate font-label-sm text-label-sm text-on-surface-variant">{subtitle}</span>}
           </span>

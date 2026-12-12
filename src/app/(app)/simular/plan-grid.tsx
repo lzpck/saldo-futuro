@@ -38,7 +38,7 @@ function Money({ cents, signed = false }: { cents: number; signed?: boolean }) {
   return <>{signed && cents > 0 ? "+" : ""}{formatBRL(cents)}</>;
 }
 
-const TH = "py-1 text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant";
+const TH = "py-1 text-[11px] font-semibold text-on-surface-variant";
 const SECONDARY = "flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant px-3.5 text-body-md font-medium text-on-surface transition-colors hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
 
 type Choice = { id: number; name: string };
@@ -185,7 +185,7 @@ export function PlanGrid({
               {plans.map((_, p) => (
                 <th key={p} scope="col" className={`${TH} px-3 ${p === bestIndex ? "rounded-t-lg ring-1 ring-primary" : ""}`}>
                   <span className="inline-flex items-center gap-1.5">
-                    {p === bestIndex && <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">Melhor</span>}
+                    {p === bestIndex && <span className="rounded bg-primary/10 px-1.5 text-[11px] text-primary">Melhor</span>}
                     {planLabel(p)}
                     {plans.length > 1 && (
                       <button type="button" aria-label={`Remover ${planLabel(p)}`} onClick={() => removePlan(p)} className="flex h-11 w-11 items-center justify-center rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface">
@@ -289,7 +289,7 @@ export function PlanGrid({
           <div key={p} className={`${PANEL} !p-4 ${p === bestIndex ? "ring-1 ring-primary" : ""}`}>
             <p className="flex items-center gap-1.5 font-semibold">
               {planLabel(p)}
-              {p === bestIndex && <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">Melhor</span>}
+              {p === bestIndex && <span className="rounded bg-primary/10 px-1.5 text-[11px] text-primary">Melhor</span>}
             </p>
             <MetricList plan={evaluations[p]} base={base} />
             {showInvoices && <InvoiceList rows={invoices} plan={p} evaluation={evaluations[p]} showLimit={showLimit} cardName={cardName} />}
@@ -333,7 +333,6 @@ type Metric = {
 const METRICS: Metric[] = [
   { key: "menor", label: "Menor saldo (6 meses)", render: (e) => <Money cents={e.lowestCents} />, bad: (e) => e.lowestCents < 0, diff: (e, b) => e.lowestCents - b.lowestCents },
   { key: "negativo", label: "Fica negativo em", render: (e) => (e.firstNegative ? shortDate(e.firstNegative) : "nunca"), bad: (e) => e.firstNegative !== null, diff: null },
-  { key: "dia", label: "Pode gastar por dia", render: (e) => <Money cents={e.perDayCents} />, bad: (e) => e.perDayCents === 0, diff: (e, b) => e.perDayCents - b.perDayCents },
 ];
 
 function Delta({ metric, plan, base }: { metric: Metric; plan: Evaluation; base: Evaluation }) {
@@ -351,7 +350,7 @@ function MetricList({ plan, base, muted = false }: { plan: Evaluation; base: Eva
     <dl aria-live="polite" className="mt-2 grid grid-cols-3 gap-2 text-sm">
       {METRICS.map((m) => (
         <div key={m.key}>
-          <dt className="text-[10px] font-semibold uppercase leading-tight tracking-wider text-on-surface-variant">{m.label}</dt>
+          <dt className="text-[11px] font-semibold leading-tight tracking-wider text-on-surface-variant">{m.label}</dt>
           <dd className={`tabular-nums ${muted ? "text-on-surface-variant" : m.bad(plan) ? "text-error" : ""}`}>{m.render(plan)}</dd>
           {base && <Delta metric={m} plan={plan} base={base} />}
         </div>
@@ -440,7 +439,7 @@ function CellEditor({
       </button>
       {open && (
         <div className={`${inline ? "mt-2" : "absolute right-3 z-20 mt-1"} w-60 space-y-2.5 rounded-xl bg-surface-container-high p-3 text-left shadow-2xl`}>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+          <label className="block text-xs font-semibold text-on-surface-variant">
             Forma de pagar
             <select aria-label="Forma de pagar" value={draft.pay} onChange={(e) => setDraft({ ...draft, pay: e.target.value as Cell["pay"] })} className="input mt-1 min-h-11">
               {forms.map((f) => (
@@ -448,7 +447,7 @@ function CellEditor({
               ))}
             </select>
           </label>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+          <label className="block text-xs font-semibold text-on-surface-variant">
             Data
             <input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} className="input mt-1 min-h-11" />
           </label>
@@ -548,7 +547,6 @@ function SuggestPanel({
                 </div>
                 <div className="text-right text-sm tabular-nums">
                   <p className={s.evaluation.lowestCents < 0 ? "text-error" : ""}>Menor saldo <Money cents={s.evaluation.lowestCents} /></p>
-                  <p className="text-xs text-on-surface-variant">Pode gastar/dia <Money cents={s.evaluation.perDayCents} /></p>
                 </div>
               </div>
               <div className="mt-3">

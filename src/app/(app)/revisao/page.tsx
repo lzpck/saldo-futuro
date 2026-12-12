@@ -10,7 +10,7 @@ import { REVIEW_INVOICES, reviewGroups } from "@/lib/repos/expense-review";
 // O nível vai em texto; a cor só reforça (vermelho, amarelo e azul, como as canetas do método).
 const LEVEL: Record<Level, { label: string; on: string }> = {
   dispensavel: { label: "Dispensável", on: "bg-expense/15 text-expense ring-1 ring-expense" },
-  reduzivel: { label: "Reduzível", on: "bg-amber-400/15 text-amber-400 ring-1 ring-amber-400" },
+  reduzivel: { label: "Reduzível", on: "bg-warning-container text-on-warning-container ring-1 ring-warning" },
   essencial: { label: "Essencial", on: "bg-primary/15 text-primary ring-1 ring-primary" },
 };
 
@@ -51,7 +51,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
             </div>
             <div className={PANEL} data-testid="total-reduzivel">
               <p className="font-body-sm text-body-sm text-on-surface-variant">Reduzível</p>
-              <Amount cents={s.byLevel.reduzivel} className="font-headline-xl text-headline-xl text-amber-400" />
+              <Amount cents={s.byLevel.reduzivel} className="font-headline-xl text-headline-xl text-warning" />
               <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
                 ≈ <Amount cents={Math.round(s.byLevel.reduzivel / Math.max(months, 1))} /> por mês
               </p>

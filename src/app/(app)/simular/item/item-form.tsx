@@ -131,7 +131,7 @@ export function ItemForm({
         </div>
       </div>
       <fieldset className="space-y-3 rounded-lg border border-outline-variant/30 p-3">
-        <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Travas do “Sugerir” (opcional)</legend>
+        <legend className="px-1 text-xs font-semibold text-on-surface-variant">Travas do “Sugerir” (opcional)</legend>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="item-allow" className="label">Forma permitida</label>

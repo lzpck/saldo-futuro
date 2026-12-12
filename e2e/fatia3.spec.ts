@@ -207,7 +207,7 @@ test("atrasadas aparecem no Resumo e são efetivadas pela lista de Lançamentos"
   await page.waitForURL(/lancamentos\?mes/);
 
   await page.goto("/");
-  const proximos = page.locator("section", { hasText: "Próximos 7 dias" });
+  const proximos = page.locator("section", { hasText: "Vence em breve" });
   await expect(proximos).toContainText("Em atraso");
   await expect(proximos).toContainText("Boleto antigo");
 

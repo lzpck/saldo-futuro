@@ -123,11 +123,11 @@ export function RecurrenceTable({ rows }: { rows: RecurrenceRowData[] }) {
                   <div className="flex items-center gap-2">
                     <span className={`truncate font-body-md text-body-md text-on-surface ${income ? "font-bold" : "font-semibold"}`}>{r.description}</span>
                     {income ? (
-                      <span className="rounded bg-primary-container px-2 py-0.5 text-[10px] font-semibold text-on-primary">Entrada Recorrente</span>
+                      <span className="rounded bg-primary-container px-2 py-0.5 text-[11px] font-semibold text-on-primary">Entrada Recorrente</span>
                     ) : (
-                      <span className="rounded bg-surface-container-highest px-2 py-0.5 text-[10px] font-semibold text-secondary">{r.category ?? "Sem categoria"}</span>
+                      <span className="rounded bg-surface-container-highest px-2 py-0.5 text-[11px] font-semibold text-secondary">{r.category ?? "Sem categoria"}</span>
                     )}
-                    {r.isVariable && <span className="rounded bg-surface-container-highest px-2 py-0.5 text-[10px] font-semibold text-secondary">Valor estimado</span>}
+                    {r.isVariable && <span className="rounded bg-surface-container-highest px-2 py-0.5 text-[11px] font-semibold text-secondary">Valor estimado</span>}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2 font-label-sm text-label-sm text-secondary">
                     <span className={income ? "font-medium text-primary" : ""}>{r.cadence}</span>

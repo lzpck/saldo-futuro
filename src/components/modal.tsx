@@ -38,7 +38,7 @@ export function Modal({ title, children }: { title: string; children: ReactNode 
   return (
     <ModalContext.Provider value={close}>
       <div
-        className="fixed inset-0 z-50 flex items-end bg-surface-dim/80 backdrop-blur-sm md:items-center md:justify-center md:p-4"
+        className="fixed inset-0 z-50 flex items-end bg-rail/60 md:items-center md:justify-center md:p-4"
         onMouseDown={(e) => {
           if (e.target === e.currentTarget && !dirty.current) close();
         }}
@@ -49,7 +49,7 @@ export function Modal({ title, children }: { title: string; children: ReactNode 
           aria-label={title}
           onInput={() => (dirty.current = true)}
           onChange={() => (dirty.current = true)}
-          className="flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-surface-container-high font-jakarta text-on-surface shadow-2xl md:max-w-lg md:rounded-2xl"
+          className="flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-outline-variant bg-surface-container text-on-surface shadow-2xl md:max-w-lg md:rounded-2xl"
         >
           <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
             <h2 className="font-headline-md text-headline-md">{title}</h2>

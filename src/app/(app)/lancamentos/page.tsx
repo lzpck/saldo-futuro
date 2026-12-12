@@ -16,32 +16,16 @@ import {
   parseFilters,
   summarize,
 } from "@/lib/filters";
-import { centsToInput } from "@/lib/money";
 import { listedFlowCents, monthFlow } from "@/lib/month-flow";
 import { addDays, dailyBalances, effectiveDate, groupByDay, isOverdue, lowestBalance, openingBalance, type DayBalance } from "@/lib/projection";
 import { isCard, isSpendable, listAccounts } from "@/lib/repos/accounts";
 import { listCategories } from "@/lib/repos/categories";
 import { listSchedule } from "@/lib/repos/schedule";
 import type { Transaction } from "@/lib/repos/transactions";
-import { AccountOptions } from "@/components/account-options";
-import { MoneyInput } from "@/components/money-input";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-
-/** Número do resumo do topo: rótulo e valor lado a lado no celular, empilhados a partir de `sm`. */
-function Stat({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:justify-start sm:gap-1">
-      <dt className="font-label-md text-label-md text-on-surface-variant">{label}</dt>
-      <dd className="flex items-baseline gap-2 font-headline-lg text-headline-lg">
-        {children}
-        {note && <span className="font-label-sm text-label-sm font-medium text-on-surface-variant">{note}</span>}
-      </dd>
-    </div>
-  );
-}
 
 /** Célula de Entradas ou Saídas: leva ao filtro por tipo, e clicar de novo limpa. Zero fica apagado. */
 function FlowLink({
@@ -135,16 +119,10 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   const projected = days.filter((d) => d.phase !== "real");
   const low = lowestBalance(projected.length ? projected : days);
-  // Sem queda no mês, o menor ponto é só o saldo de abertura, e não uma data de aperto.
-  const lowIsOpening = low !== undefined && !todayInMonth && low.endBalanceCents === openingCents;
-  const endOfMonth = days.at(-1);
 
   const monthItems = listed.filter((t) => t.date >= from && t.date <= to);
   // Todos os cards usam a régua de caixa e o escopo do saldo (ADR 0005): fecham entre si e com o saldo.
-  const { entradas, saidas, foraDoSaldo, resultado } = monthFlow({ transactions: listed, today, from, to, ...cash });
-  const outsideCents = foraDoSaldo.done + foraDoSaldo.planned;
-  const resultCents = resultado.done + resultado.planned;
-  const futureMonth = month > today.slice(0, 7);
+  const { entradas, saidas } = monthFlow({ transactions: listed, today, from, to, ...cash });
   // Só compra de cartão fora do escopo: filtrando pelo próprio cartão, ela já é Saída e não "sai na fatura".
   const cardPurchasesCents = listed
     .filter((t) => {
@@ -169,19 +147,13 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     return `/lancamentos?${q}`;
   };
 
-  const todayBalance = days.find((d) => d.phase === "hoje") ?? null;
   const overdueCount = history.filter((t) => isOverdue(t, today)).length;
   const isUncategorized = (t: Transaction) => t.kind !== "transferencia" && t.categoryId === null && t.invoiceCardId === null;
-  const uncategorizedCount = monthItems.filter(isUncategorized).length;
   const semCategoria = first(sp.semcat) === "1";
   const deficit = low && low.endBalanceCents < 0 ? low : null;
-  const advancedOpen =
-    filters.kind !== null || filters.status !== null || filters.categoryId !== null || filters.minCents !== null ||
-    filters.maxCents !== null || filters.from !== null || filters.to !== null || !filters.includePlanned;
   const accountLink = (id: number | null) => build({ accountId: id });
   const overdueLink = filters.status === "atrasado" ? build({ status: null }) : build({ status: "atrasado", month: null });
   const kindLink = (k: "entrada" | "saida") => build({ kind: filters.kind === k ? null : k });
-  const semCatLink = build({}, { semcat: !semCategoria });
   // Categorias mais usadas no mês, como atalho de filtro.
   const catCount = new Map<number, number>();
   for (const t of monthItems) if (t.categoryId !== null) catCount.set(t.categoryId, (catCount.get(t.categoryId) ?? 0) + 1);
@@ -287,26 +259,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           )}
 
           <div className="rounded-xl bg-surface-container p-5 lg:p-6">
-            <dl className={`grid grid-cols-1 gap-3 ${todayBalance ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-              {todayBalance && (
-                <Stat label="Saldo hoje">
-                  <Amount cents={todayBalance.endBalanceCents} className={todayBalance.endBalanceCents < 0 ? "text-error" : "text-on-surface"} />
-                </Stat>
-              )}
-              <Stat
-                label={todayInMonth || futureMonth ? "Previsto no fim do mês" : "Saldo no fim do mês"}
-                note={endOfMonth ? formatDateBR(endOfMonth.date).slice(0, 5) : undefined}
-              >
-                <Amount cents={endOfMonth?.endBalanceCents ?? 0} className={(endOfMonth?.endBalanceCents ?? 0) < 0 ? "text-error" : "text-on-surface"} />
-              </Stat>
-              <Stat
-                label={projected.length ? "Menor saldo previsto" : "Menor saldo do mês"}
-                note={low ? (lowIsOpening ? "abertura do mês" : formatDayHeader(low.date)) : undefined}
-              >
-                <Amount cents={low?.endBalanceCents ?? 0} className={deficit ? "text-error" : "text-on-surface"} />
-              </Stat>
-            </dl>
-            <div className="mt-5 border-t border-surface-container-highest/60 pt-4">
+            <div>
               <BalanceChart points={days.map((d) => ({ date: d.date, value: d.endBalanceCents, phase: d.phase }))} />
             </div>
           </div>
@@ -329,7 +282,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         </section>
       ) : (
         <section className="overflow-hidden rounded-xl bg-surface-container" aria-label="Fluxo do mês">
-          <div className="grid grid-cols-1 divide-y divide-surface-container-highest/60 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="grid grid-cols-1 divide-y divide-surface-container-highest/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
             <FlowLink
               href={kindLink("entrada")}
               active={filters.kind === "entrada"}
@@ -358,25 +311,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 </p>
               )}
             </FlowLink>
-            <div className="p-4">
-              <p className="font-label-md text-label-md text-on-surface-variant">{futureMonth ? "Resultado previsto" : "Resultado do mês"}</p>
-              <p className={`mt-1 font-headline-md text-headline-md ${resultCents < 0 ? "text-tertiary" : "text-on-surface"}`}>
-                {resultCents > 0 && "+"}
-                <Amount cents={resultCents} />
-              </p>
-              <p className="mt-0.5 font-label-sm text-label-sm text-on-surface-variant">
-                {futureMonth ? (
-                  <>Previsão para {monthName.split(" ")[0].toLowerCase()}</>
-                ) : (
-                  <>Já realizado: {resultado.done > 0 && "+"}<Amount cents={resultado.done} /></>
-                )}
-              </p>
-              {outsideCents !== 0 && (
-                <p className="mt-0.5 font-label-sm text-label-sm text-on-surface-variant">
-                  Guardado/transferido: {outsideCents > 0 && "+"}<Amount cents={outsideCents} />, fora do resultado
-                </p>
-              )}
-            </div>
           </div>
         </section>
       )}
@@ -385,8 +319,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       <form className="flex flex-col gap-3 rounded-xl bg-surface-container-low p-4" method="get" role="search">
         {filters.month && <input type="hidden" name="mes" value={filters.month} />}
         {onlyFuture && <input type="hidden" name="futuros" value="1" />}
-        {hideTransfers && <input type="hidden" name="semtransf" value="1" />}
-        {semCategoria && <input type="hidden" name="semcat" value="1" />}
         <div className="relative w-full">
           <span aria-hidden className={`${iconCls} pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body-lg text-on-surface-variant`}>search</span>
           <input
@@ -405,7 +337,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <button className="sr-only">Filtrar</button>
         </div>
 
-        <input type="checkbox" id="mais-filtros" aria-controls="filtros-avancados" defaultChecked={advancedOpen} className="peer sr-only" />
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 font-label-md text-label-md text-on-surface-variant">Conta</span>
@@ -420,19 +351,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                   {a.name}
                 </Link>
               ))}
-            <div className="mx-1 h-5 w-px bg-surface-container-highest" />
-            <Link href={overdueLink} className={`${chipBase} ${filters.status === "atrasado" ? "bg-surface-container-high" : "bg-surface-container"} ${overdueCount > 0 ? "text-error hover:bg-error-container/20" : "text-on-surface-variant hover:bg-surface-container-high"}`}>
-              <span aria-hidden className={`${iconCls} text-[14px]`}>pending_actions</span>
-              Em atraso ({overdueCount})
-            </Link>
-            <Link href={semCatLink} className={`${chipBase} ${semCategoria ? "bg-surface-container-high" : "bg-surface-container"} text-tertiary hover:bg-surface-container-high`}>
-              <span aria-hidden className={`${iconCls} text-[14px]`}>label_off</span>
-              Sem categoria ({uncategorizedCount})
-            </Link>
-            <Link href={build({}, { semtransf: !hideTransfers })} aria-current={hideTransfers ? "true" : undefined} className={hideTransfers ? chipOn : chipOff}>
-              <span aria-hidden className={`${iconCls} text-[14px]`}>swap_horiz</span>
-              {hideTransfers ? "Transferências ocultas" : "Ocultar transferências"}
-            </Link>
           </div>
           <div className="flex items-center gap-3">
             {filtered && (
@@ -440,10 +358,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 Limpar filtros
               </Link>
             )}
-            <label htmlFor="mais-filtros" className="flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-surface-container px-3 py-1.5 font-label-md text-label-md text-on-surface-variant transition-colors hover:bg-surface-container-high max-sm:min-h-11 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
-              <span aria-hidden className={`${iconCls} text-body-md`}>tune</span>
-              <span>Mais filtros</span>
-            </label>
           </div>
         </div>
 
@@ -458,52 +372,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           </div>
         )}
 
-        <div id="filtros-avancados" className="hidden flex-wrap items-center gap-4 border-t border-surface-container-highest/40 pt-3 peer-checked:flex">
-          <div className="grid w-full grid-cols-2 gap-3 md:grid-cols-4">
-            <select name="tipo" defaultValue={filters.kind ?? ""} className="input" aria-label="Filtrar por tipo">
-              <option value="">Todos os tipos</option>
-              <option value="receita">Receita</option>
-              <option value="despesa">Despesa</option>
-              <option value="transferencia">Transferência</option>
-              <option value="entrada">Entrada de caixa</option>
-              <option value="saida">Saída de caixa</option>
-            </select>
-            <select name="situacao" defaultValue={filters.status ?? ""} className="input" aria-label="Filtrar por situação">
-              <option value="">Todas as situações</option>
-              <option value="previsto">Previsto</option>
-              <option value="efetivado">Efetivado</option>
-              <option value="atrasado">Em atraso</option>
-            </select>
-            <select name="conta" defaultValue={accountId ?? ""} className="input" aria-label="Filtrar por conta">
-              <option value="">Todas as contas</option>
-              <AccountOptions accounts={allAccounts} />
-            </select>
-            <select name="categoria" defaultValue={filters.categoryId ?? ""} className="input" aria-label="Filtrar por categoria">
-              <option value="">Todas as categorias</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.parentId ? "— " : ""}
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <MoneyInput name="min" defaultValue={filters.minCents !== null ? centsToInput(filters.minCents) : ""} placeholder="Valor mínimo" className="input" aria-label="Valor mínimo" />
-            <MoneyInput name="max" defaultValue={filters.maxCents !== null ? centsToInput(filters.maxCents) : ""} placeholder="Valor máximo" className="input" aria-label="Valor máximo" />
-            <label className="font-label-sm text-label-sm text-on-surface-variant">
-              De
-              <input type="date" name="de" defaultValue={filters.from ?? ""} className="input mt-1" aria-label="Data inicial" />
-            </label>
-            <label className="font-label-sm text-label-sm text-on-surface-variant">
-              Até
-              <input type="date" name="ate" defaultValue={filters.to ?? ""} className="input mt-1" aria-label="Data final" />
-            </label>
-            <select name="previstos" defaultValue={filters.includePlanned ? "1" : "0"} className="input col-span-2" aria-label="Previstos">
-              <option value="1">Incluir previstos</option>
-              <option value="0">Só o que já aconteceu</option>
-            </select>
-            <button className="min-h-11 rounded-lg bg-primary-container px-4 py-2 font-label-md text-label-md font-semibold text-on-primary transition hover:opacity-95">Aplicar filtros</button>
-          </div>
-        </div>
       </form>
       {filters.periodSwapped && (
         <p role="status" className="font-label-sm text-label-sm text-on-surface-variant">As datas estavam invertidas; troquei “De” e “Até”.</p>

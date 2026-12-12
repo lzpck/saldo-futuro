@@ -44,7 +44,7 @@ function Group({ title, items, flat = false }: { title: string; items: Category[
   const parents = flat ? items : items.filter((c) => c.parentId === null);
   return (
     <section className={`${PANEL} ${flat ? "opacity-80" : ""}`}>
-      <h2 className="mb-3 font-label-md text-label-md font-semibold uppercase tracking-wide text-on-surface-variant">
+      <h2 className="mb-3 font-label-md text-label-md font-semibold text-on-surface-variant">
         {title} <span className="ml-1 rounded-full bg-surface-container-high px-2 py-0.5 normal-case tracking-normal">{items.length}</span>
       </h2>
       <ul className="space-y-0.5">

@@ -56,7 +56,7 @@ export default async function PurchasePage({ params }: PageProps<"/agenda/parcel
       </div>
 
       <section className="card">
-        <h2 className="mb-1 font-label-md text-label-md font-semibold uppercase tracking-wide text-on-surface-variant">Parcelas</h2>
+        <h2 className="mb-1 font-label-md text-label-md font-semibold text-on-surface-variant">Parcelas</h2>
         <p className="mb-1 text-xs text-muted">Toque em uma parcela para alterar valor ou data só dela.</p>
         <ul className="divide-y divide-line">
           {installments.map((t) => (

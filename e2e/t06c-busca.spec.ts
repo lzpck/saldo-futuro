@@ -94,10 +94,8 @@ test("categoria pai traz as subcategorias", async ({ page }) => {
   await page.waitForURL(/lancamentos\?/);
 
   await page.goto("/lancamentos");
-  await page.waitForLoadState("networkidle"); // o painel é um checkbox: clicar antes de hidratar o desfaz
-  await page.getByText("Mais filtros").click();
-  await page.getByLabel("Filtrar por categoria").selectOption({ label: "Pai t06c" });
-  await page.getByRole("button", { name: "Aplicar filtros" }).click();
+  // O filtro por categoria é o chip das mais usadas do mês (o painel de filtros avançados foi retirado).
+  await page.getByRole("link", { name: "Filha t06c", exact: true }).click();
   await expect(page.getByText("Gasto da filha t06c")).toBeVisible();
 });
 
@@ -136,16 +134,11 @@ test("pagina de 50 em 50, o estado vai na URL e Limpar volta ao padrão", async 
   await expect(linhas(page).count()).resolves.toBeLessThanOrEqual(1);
 });
 
-test("a visão do mês continua com saldo por dia e, no celular, os filtros avançados são recolhíveis", async ({ page }) => {
+test("a visão do mês continua com busca e, no celular, sem rolagem horizontal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await entrar(page);
   await page.goto("/lancamentos");
   await expect(page.getByRole("link", { name: "Mês anterior" })).toBeVisible();
-  await expect(page.getByText("Previsto ao fim do mês")).toBeVisible();
   await expect(page.getByLabel("Buscar na descrição")).toBeVisible();
-  await expect(page.getByLabel("Filtrar por categoria")).toBeHidden();
-  await page.waitForLoadState("networkidle"); // o painel é um checkbox: clicar antes de hidratar o desfaz
-  await page.getByText("Mais filtros").click();
-  await expect(page.getByLabel("Filtrar por categoria")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

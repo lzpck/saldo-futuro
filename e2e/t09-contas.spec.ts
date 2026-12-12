@@ -63,11 +63,11 @@ test("conta e cartão com limite: o saldo que não cobre a fatura vira aviso", a
   await expect(page.locator("li", { hasText: "Cartão t09" })).toContainText(/Limite R\$\s5\.000,00 · usado 6%/);
 });
 
-test("resumo traz Saldo total, Faturas e Patrimônio líquido", async ({ page }) => {
+test("resumo traz Saldo total e Patrimônio líquido", async ({ page }) => {
   await entrar(page);
   await page.goto("/contas");
   const resumo = page.getByRole("region", { name: "Resumo do patrimônio" });
-  for (const rotulo of ["Saldo total", "Benefício", "Guardado", "Faturas", "Patrimônio líquido"]) {
+  for (const rotulo of ["Saldo total", "Patrimônio líquido"]) {
     await expect(resumo.getByText(rotulo, { exact: true })).toBeVisible();
   }
 });

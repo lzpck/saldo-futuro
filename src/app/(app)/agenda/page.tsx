@@ -37,31 +37,6 @@ const timelineHref = (t: Transaction) =>
       ? `/agenda/parcelamentos/${t.purchaseId}`
       : `/agenda/ocorrencia/${t.recurrenceId}/${t.occurrenceDate}`;
 
-function Kpi({ title, icon, iconTone, value, valueTone, children, highlight = false }: {
-  title: string;
-  icon: string;
-  iconTone: string;
-  value: string;
-  valueTone: string;
-  children: React.ReactNode;
-  highlight?: boolean;
-}) {
-  return (
-    <div className={`relative flex flex-col justify-between overflow-hidden rounded-xl p-5 shadow-md ${highlight ? "bg-surface-container-high" : "bg-surface-container"}`}>
-      <div className="flex items-start justify-between gap-2">
-        <span className={`font-label-md text-label-md uppercase tracking-wider ${highlight ? "text-on-surface-variant" : "text-secondary"}`}>{title}</span>
-        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${iconTone}`}>
-          <span aria-hidden className={`${iconCls} text-[20px]`}>{icon}</span>
-        </div>
-      </div>
-      <div className="mt-4">
-        <div className={`font-headline-lg text-headline-lg tracking-tight ${valueTone}`}>{value}</div>
-        <div className={`mt-1 flex flex-wrap items-center gap-1.5 font-label-sm text-label-sm ${highlight ? "text-on-surface-variant" : "text-secondary"}`}>{children}</div>
-      </div>
-    </div>
-  );
-}
-
 function PurchaseCard({ p }: { p: PurchaseSummary }) {
   const done = p.remainingCount === 0;
   // Compra registrada já em andamento: só as parcelas lançadas (da inicial até a última) entram na barra.
@@ -133,7 +108,7 @@ function PurchaseCard({ p }: { p: PurchaseSummary }) {
             Próxima: <strong className="text-on-surface">{p.nextDate ? formatDateBR(p.nextDate) : "—"}</strong>
           </span>
           {p.overdueDays !== null && (
-            <span className="rounded bg-tertiary-container/20 px-1.5 py-0.5 text-[10px] font-semibold text-tertiary">
+            <span className="rounded bg-tertiary-container/20 px-1.5 py-0.5 text-[11px] font-semibold text-tertiary">
               {p.onCard ? "Fatura vencida" : "Vencida"} há {plural(p.overdueDays, "dia", "dias")}
             </span>
           )}
@@ -177,11 +152,6 @@ export default function AgendaPage() {
   const installmentsToPay = running.reduce((s, p) => s + p.remainingCents, 0);
   const net = incomeMonthly - expenseMonthly - installmentsMonthly;
 
-  const accountsOf = (list: RecurrenceItem[]) => {
-    const names = [...new Set(list.map((x) => x.r.accountName))];
-    return names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ");
-  };
-
   const rows: RecurrenceRowData[] = active.map(({ r, next, nextAmount }) => ({
     id: r.id,
     description: r.description,
@@ -212,7 +182,7 @@ export default function AgendaPage() {
   return (
     <PageShell>
       <PageHeader
-        title={<>Agenda &amp; Vencimentos</>}
+        title="Agenda"
         subtitle={`${MONTHS_LONG[tm - 1]} / ${ty} · Controle de assinaturas recorrentes, receitas contratuais e parcelamentos ativos com projeção de impacto.`}
         actions={
           <FormLink href="/lancamentos/novo" className={PRIMARY_ACTION}>
@@ -221,44 +191,6 @@ export default function AgendaPage() {
           </FormLink>
         }
       />
-
-      {/* Impacto fixo no fluxo de caixa */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi title="Entradas Fixas / Mês" icon="trending_up" iconTone="bg-primary/10 text-primary" value={`+${formatBRL(incomeMonthly)}`} valueTone="text-primary">
-          <span>{plural(incomes.length, "contrato ativo", "contratos ativos")}</span>
-          {incomes[0] && (
-            <>
-              <span className="text-outline">·</span>
-              <span className="font-medium text-primary">{incomes[0].r.description}{incomes[0].r.frequency === "mensal" ? ` (dia ${incomes[0].r.anchorDay})` : ""}</span>
-            </>
-          )}
-        </Kpi>
-        <Kpi title="Despesas Fixas / Mês" icon="autorenew" iconTone="bg-tertiary-container/15 text-tertiary" value={`-${formatBRL(expenseMonthly)}`} valueTone="text-tertiary">
-          <span>{plural(expenses.length, "serviço recorrente", "serviços recorrentes")}</span>
-          {expenses.length > 0 && (
-            <>
-              <span className="text-outline">·</span>
-              <span className="font-medium text-on-surface">{accountsOf(expenses)}</span>
-            </>
-          )}
-        </Kpi>
-        <Kpi title="Parcelas Ativas (Mês)" icon="credit_card" iconTone="bg-secondary-container text-on-surface" value={formatBRL(installmentsMonthly)} valueTone="text-on-surface">
-          <span>{plural(running.length, "parcelamento vigente", "parcelamentos vigentes")}</span>
-          <span className="text-outline">·</span>
-          <span className="font-medium text-tertiary">A pagar: {formatBRL(installmentsToPay)}</span>
-        </Kpi>
-        <Kpi
-          highlight
-          title="Balanço Recorrente Líquido"
-          icon="account_balance_wallet"
-          iconTone="bg-primary-container/20 text-primary"
-          value={`${net >= 0 ? "+" : "-"}${formatBRL(Math.abs(net))}`}
-          valueTone={net >= 0 ? "text-primary" : "text-tertiary"}
-        >
-          <span aria-hidden className={`${iconCls} text-[14px] ${net >= 0 ? "text-primary" : "text-tertiary"}`}>{net >= 0 ? "verified" : "warning"}</span>
-          <span>{net >= 0 ? "Entradas cobrem os compromissos fixos" : "Compromissos fixos acima das entradas"}</span>
-        </Kpi>
-      </div>
 
       {/* Linha do tempo dos próximos 30 dias */}
       <div className="rounded-xl bg-surface-container p-5 shadow-md lg:p-6">
@@ -291,7 +223,7 @@ export default function AgendaPage() {
                     className={`group relative w-48 shrink-0 rounded-xl p-3.5 transition-colors ${credit ? "bg-primary-container/15 shadow-sm hover:bg-primary-container/20" : "bg-surface-container-low hover:bg-surface-container-high"}`}
                   >
                     <div className="mb-2 flex items-center justify-between">
-                      <span className={`rounded px-2 py-0.5 text-[10px] font-semibold ${credit ? "bg-primary text-on-primary" : "bg-tertiary-container/20 text-tertiary"}`}>
+                      <span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${credit ? "bg-primary text-on-primary" : "bg-tertiary-container/20 text-tertiary"}`}>
                         {formatDateBR(t.date).slice(0, 5)}
                       </span>
                       <span className={`font-label-sm text-label-sm ${late ? "font-medium text-tertiary" : credit ? "font-medium text-primary" : "text-secondary"}`}>
