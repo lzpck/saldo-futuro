@@ -21,6 +21,8 @@ export type Filters = {
   accountId: number | null;
   categoryId: number | null;
   includePlanned: boolean;
+  /** Busca em todos os meses (lista plana com totais), em vez de estreitar o mês aberto. */
+  allMonths: boolean;
   page: number;
   /** O período digitado estava invertido e foi trocado. */
   periodSwapped: boolean;
@@ -88,20 +90,22 @@ export function parseFilters(q: Query): Filters {
     accountId: positiveInt(first(q, "conta")),
     categoryId: positiveInt(first(q, "categoria")),
     includePlanned: first(q, "previstos") !== "0",
+    allMonths: first(q, "tudo") === "1",
     page: positiveInt(first(q, "pagina")) ?? 1,
     periodSwapped,
   };
 }
 
-/** Busca (lista plana, com totais) quando há texto, período livre ou faixa de valor; senão, visão do mês. */
+/** Busca (lista plana, com totais) em todos os meses, período livre ou faixa de valor; senão, visão do mês (o texto só estreita o mês). */
 export function isSearchMode(f: Filters): boolean {
-  return f.text !== "" || f.from !== null || f.to !== null || f.minCents !== null || f.maxCents !== null;
+  return f.allMonths || f.from !== null || f.to !== null || f.minCents !== null || f.maxCents !== null;
 }
 
 /** Algum filtro além do mês: a lista deixou de ser o fluxo completo. */
 export function hasActiveFilters(f: Filters): boolean {
   return (
     isSearchMode(f) ||
+    f.text !== "" ||
     f.kind !== null ||
     f.status !== null ||
     f.accountId !== null ||
@@ -178,6 +182,7 @@ export function filtersToParams(f: Filters): URLSearchParams {
   if (f.accountId) p.set("conta", String(f.accountId));
   if (f.categoryId) p.set("categoria", String(f.categoryId));
   if (!f.includePlanned) p.set("previstos", "0");
+  if (f.allMonths) p.set("tudo", "1");
   return p;
 }
 

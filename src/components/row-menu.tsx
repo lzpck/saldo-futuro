@@ -50,7 +50,7 @@ export function RowMenu({ label, editHref, skipping, children }: { label: string
 
       {open && !confirming && (
         <div role="menu" className="absolute right-0 top-full z-30 mt-1 min-w-[190px] rounded-xl bg-surface-container-highest p-1.5 text-on-surface shadow-lg shadow-black/40">
-          <Link href={editHref} role="menuitem" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-body-sm font-body-sm transition-colors hover:bg-surface-container">
+          <Link href={editHref} role="menuitem" className="flex items-center gap-2.5 rounded-lg px-3 py-2 max-sm:min-h-11 text-body-sm font-body-sm transition-colors hover:bg-surface-container">
             <span aria-hidden className={`${icon} text-[18px] text-on-surface-variant`}>edit</span>
             <span>Editar</span>
           </Link>
@@ -62,7 +62,7 @@ export function RowMenu({ label, editHref, skipping, children }: { label: string
               setOpen(false);
               setConfirming(true);
             }}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-body-sm font-body-sm text-error transition-colors hover:bg-error-container/30"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 max-sm:min-h-11 text-left text-body-sm font-body-sm text-error transition-colors hover:bg-error-container/30"
           >
             <span aria-hidden className={`${icon} text-[18px] text-error`}>delete_forever</span>
             <span>{skipping ? "Pular ocorrência" : "Excluir"}</span>

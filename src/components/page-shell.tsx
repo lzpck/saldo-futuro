@@ -7,7 +7,7 @@ const icon = "material-symbols-outlined";
 export const PANEL = "rounded-xl border border-outline-variant bg-surface-container p-5 lg:p-6";
 /** Ação principal do cabeçalho de uma página. */
 export const PRIMARY_ACTION =
-  "flex min-h-10 items-center gap-2 rounded-lg bg-primary-container px-4 py-2 text-body-md font-bold text-on-primary transition-colors hover:bg-[#185a62] active:translate-y-px";
+  "flex min-h-10 items-center gap-2 rounded-lg bg-primary-container px-4 py-2 text-body-md font-bold text-on-primary transition-colors hover:bg-primary-container/85 active:translate-y-px";
 
 /** Moldura comum das telas principais: largura, gutters e espaçamento vertical entre blocos. */
 export function PageShell({ width = "wide", children }: { width?: "wide" | "narrow"; children: ReactNode }) {

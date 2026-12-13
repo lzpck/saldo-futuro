@@ -42,7 +42,7 @@ test("conta e cartão com limite: o saldo que não cobre a fatura vira aviso", a
   await page.waitForURL((u) => u.pathname === "/contas");
 
   await page.goto("/lancamentos/novo");
-  await page.getByLabel("Conta", { exact: true }).selectOption({ label: "Cartão t09" });
+  await page.getByLabel("Pago com").selectOption({ label: "Cartão t09" });
   await page.getByLabel("Valor").fill("300,00");
   await page.getByLabel("Descrição").fill("Compra t09");
   await page.getByRole("button", { name: "Adicionar lançamento" }).click();

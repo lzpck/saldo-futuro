@@ -1,13 +1,17 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatDateBR } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { chartGeometry, linePath, type ChartPoint } from "./chart-math";
 
-const W = 1000;
-const H = 220;
-const PAD = { top: 34, right: 20, bottom: 40, left: 64 };
+/** Altura do desenho: mais baixa no celular, para a lista chegar mais cedo à primeira tela. */
+const H_WIDE = 176;
+const H_NARROW = 132;
+const PAD = { top: 34, right: 16, bottom: 34, left: 58 };
+/** Largura antes da primeira medição (servidor): o desenho nunca é distorcido, só reescalado por igual. */
+const W0 = 720;
+const FONT = 11;
 
 const PHASE_LABEL = { real: "Saldo real", hoje: "Hoje", futuro: "Projeção" } as const;
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -20,13 +24,21 @@ const axis = (cents: number) => {
   return `${cents < 0 ? "-" : ""}R$ ${body}`;
 };
 
-function Tag({ x, y, text, box, ink }: { x: number; y: number; text: string; box: string; ink: string }) {
-  const w = text.length * 5.8 + 16;
+type Box = { left: number; w: number; y: number; h: number };
+const hit = (a: Box, b: Box, gap = 4) => a.left < b.left + b.w + gap && b.left < a.left + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/** Etiqueta ancorada num ponto: abaixo dele, ou acima se faltar espaço; sempre dentro da área do gráfico. */
+function place(W: number, x: number, y: number, text: string, side: "below" | "above"): Box {
+  const w = text.length * (FONT * 0.6) + 16;
   const left = Math.min(Math.max(x - w / 2, PAD.left), W - PAD.right - w);
+  return { left, w, h: 18, y: side === "below" ? y + 12 : y - 30 };
+}
+
+function Tag({ box, text, bg, ink }: { box: Box; text: string; bg: string; ink: string }) {
   return (
     <g>
-      <rect x={left} y={y} width={w} height={18} rx={4} className={box} />
-      <text x={left + w / 2} y={y + 12.5} fontSize={10} fontWeight={700} textAnchor="middle" className={ink}>
+      <rect x={box.left} y={box.y} width={box.w} height={box.h} rx={4} className={bg} />
+      <text x={box.left + box.w / 2} y={box.y + 12.5} fontSize={FONT} fontWeight={700} textAnchor="middle" className={ink}>
         {text}
       </text>
     </g>
@@ -34,14 +46,28 @@ function Tag({ x, y, text, box, ink }: { x: number; y: number; text: string; box
 }
 
 /**
- * Saldo de fim de dia ao longo do mês, no desenho do template: verde acima do zero, coral abaixo,
- * sólido até hoje e tracejado na projeção. Marca hoje, o dia de maior variação e o menor saldo.
+ * Saldo de fim de dia ao longo do mês: verde acima do zero, coral abaixo, sólido até hoje e tracejado na projeção.
+ * O desenho usa a largura real do contêiner (1 unidade = 1 px), então o texto nunca é esticado.
  */
 export function BalanceChart({ points }: { points: ChartPoint[] }) {
   const uid = useId().replace(/:/g, "");
+  const ref = useRef<HTMLElement>(null);
+  const [W, setW] = useState(W0);
   const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setW(Math.max(280, Math.round(el.clientWidth)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   if (points.length === 0) return null;
 
+  const H = W < 520 ? H_NARROW : H_WIDE;
   const g = chartGeometry(points, W, H, PAD);
   const values = points.map((p) => p.value);
   const todayIdx = points.findIndex((p) => p.phase === "hoje");
@@ -78,9 +104,49 @@ export function BalanceChart({ points }: { points: ChartPoint[] }) {
   const gridValues = [...new Set([values[highIdx], values[lowIdx], ...(g.zeroY !== null ? [0] : [])])];
   const yOf = (v: number) => (v === 0 ? (g.zeroY ?? baseY) : g.y[values.indexOf(v)]);
 
-  const labelIdx = [...new Set([0, jumpIdx > 0 && !flat ? jumpIdx : -1, todayIdx, !flat ? lowIdx : -1, points.length - 1])]
-    .filter((i) => i >= 0)
-    .sort((a, b) => a - b);
+  // Etiquetas no gráfico: Hoje e Menor sempre; o maior salto só se couber sem cobrir as outras.
+  const todayText = `Hoje: ${formatBRL(values[todayIdx] ?? 0)}`;
+  const lowText = `${dm(points[lowIdx].date)} · Menor: ${formatBRL(values[lowIdx])}`;
+  const sideFor = (y: number) => (y + 12 + 18 > bottomY + 4 ? "above" : "below");
+  // A etiqueta do menor saldo só diz algo quando ele não é o ponto de partida; vermelha, só se for negativo.
+  const lowNeg = values[lowIdx] < 0;
+  const showLow = !flat && lowIdx !== todayIdx && (lowIdx !== 0 || lowNeg);
+  const todayBox = todayIdx >= 0 ? place(W, g.x[todayIdx], g.y[todayIdx], todayText, sideFor(g.y[todayIdx])) : null;
+  let lowBox = showLow ? place(W, g.x[lowIdx], g.y[lowIdx], lowText, sideFor(g.y[lowIdx])) : null;
+  if (lowBox && todayBox && hit(lowBox, todayBox)) {
+    const flipped = place(W, g.x[lowIdx], g.y[lowIdx], lowText, lowBox.y > g.y[lowIdx] ? "above" : "below");
+    if (!hit(flipped, todayBox)) lowBox = flipped;
+  }
+  const jumpDelta = jumpIdx > 0 ? values[jumpIdx] - values[jumpIdx - 1] : 0;
+  const jumpText = `${jumpIdx > 0 ? dm(points[jumpIdx].date) : ""} · ${jumpDelta > 0 ? "+" : ""}${formatBRL(jumpDelta)}`;
+  let jumpBox: Box | null = null;
+  if (!flat && jumpIdx > 0 && jumpIdx !== lowIdx && jumpIdx !== todayIdx) {
+    const b = place(W, g.x[jumpIdx], g.y[jumpIdx], jumpText, "above");
+    // Não cobre as outras etiquetas, nem a bolinha de hoje, nem a linha vertical de hoje.
+    const dot = (i: number): Box => ({ left: g.x[i] - 8, w: 16, y: g.y[i] - 8, h: 16 });
+    const crossesToday = todayIdx >= 0 && g.x[todayIdx] > b.left - 4 && g.x[todayIdx] < b.left + b.w + 4;
+    if (![todayBox, lowBox, ...(todayIdx >= 0 ? [dot(todayIdx)] : [])].some((o) => o && hit(b, o)) && !crossesToday) jumpBox = b;
+  }
+
+  // Datas do eixo, na posição do ponto que nomeiam. Entram por prioridade e só se não se encostarem.
+  type XLabel = { idx: number; text: string; left: number; w: number; kind: "hoje" | "menor" | "salto" | "plain" };
+  const candidates: { idx: number; kind: XLabel["kind"] }[] = [
+    { idx: todayIdx, kind: "hoje" },
+    { idx: !flat && lowIdx !== todayIdx ? lowIdx : -1, kind: "menor" },
+    { idx: 0, kind: "plain" },
+    { idx: points.length - 1, kind: "plain" },
+    { idx: jumpBox ? jumpIdx : -1, kind: "salto" },
+  ];
+  const xLabels: XLabel[] = [];
+  for (const c of candidates) {
+    if (c.idx < 0 || xLabels.some((l) => l.idx === c.idx)) continue;
+    const text = c.kind === "hoje" ? `${short(points[c.idx].date)} (Hoje)` : short(points[c.idx].date);
+    const w = text.length * (FONT * 0.58) + 16;
+    const left = Math.min(Math.max(g.x[c.idx] - w / 2, 0), W - w);
+    const b: Box = { left, w, y: 0, h: 1 };
+    if (xLabels.some((l) => hit(b, { left: l.left, w: l.w, y: 0, h: 1 }, 6))) continue;
+    xLabels.push({ idx: c.idx, text, left, w, kind: c.kind });
+  }
 
   const line = (clip: string, color: string) => (
     <g clipPath={`url(#${uid}${clip})`}>
@@ -90,8 +156,17 @@ export function BalanceChart({ points }: { points: ChartPoint[] }) {
   );
 
   return (
-    <figure className="relative" aria-label="Gráfico do saldo de fim de dia no mês">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-44 w-full touch-pan-y overflow-visible" preserveAspectRatio="none" role="img" aria-label={summary} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+    <figure ref={ref} className="relative">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        width="100%"
+        height={H}
+        className="block touch-pan-y overflow-visible tabular-nums"
+        role="img"
+        aria-label={summary}
+        onPointerMove={onMove}
+        onPointerLeave={() => setHover(null)}
+      >
         <defs>
           <linearGradient id={`${uid}s`} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" className="text-primary" stopColor="currentColor" stopOpacity="0.32" />
@@ -120,16 +195,15 @@ export function BalanceChart({ points }: { points: ChartPoint[] }) {
               strokeWidth={v === 0 ? 1.5 : 1}
               strokeDasharray={v === 0 ? undefined : "4 4"}
               opacity={v === 0 ? 0.65 : 1}
-              vectorEffect="non-scaling-stroke"
             />
-            <text x={PAD.left - 8} y={yOf(v) + 3} fontSize={10} fontWeight={v === 0 ? 600 : 400} textAnchor="end" className={v < 0 ? "fill-error" : v === 0 ? "fill-on-surface" : "fill-on-surface-variant"}>
+            <text x={PAD.left - 8} y={yOf(v) + 4} fontSize={FONT} fontWeight={v === 0 ? 700 : 500} textAnchor="end" className={v < 0 ? "fill-error" : v === 0 ? "fill-on-surface" : "fill-on-surface-variant"}>
               {v === 0 ? "R$ 0" : axis(v)}
             </text>
           </g>
         ))}
 
         {todayIdx >= 0 && (
-          <line x1={g.x[todayIdx]} x2={g.x[todayIdx]} y1={PAD.top - 12} y2={bottomY + 6} className="stroke-primary" strokeWidth={1.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+          <line x1={g.x[todayIdx]} x2={g.x[todayIdx]} y1={PAD.top - 12} y2={bottomY + 6} className="stroke-primary" strokeWidth={1.5} strokeDasharray="3 3" />
         )}
 
         <path d={area} fill={`url(#${uid}s)`} clipPath={`url(#${uid}a)`} />
@@ -137,66 +211,50 @@ export function BalanceChart({ points }: { points: ChartPoint[] }) {
         {line("a", "stroke-primary")}
         {line("b", "stroke-tertiary-container")}
 
-        {!flat && jumpIdx > 0 && jumpIdx !== lowIdx && jumpIdx !== todayIdx && (
+        {jumpBox && (
           <g>
             <circle cx={g.x[jumpIdx]} cy={g.y[jumpIdx]} r={5} className="fill-primary-fixed stroke-surface-dim" strokeWidth={2} />
-            <Tag
-              x={g.x[jumpIdx]}
-              y={g.y[jumpIdx] - 26}
-              text={`${dm(points[jumpIdx].date)} · ${values[jumpIdx] - values[jumpIdx - 1] > 0 ? "+" : ""}${formatBRL(values[jumpIdx] - values[jumpIdx - 1])}`}
-              box="fill-surface-container"
-              ink={values[jumpIdx] - values[jumpIdx - 1] > 0 ? "fill-primary" : "fill-tertiary"}
-            />
+            <Tag box={jumpBox} text={jumpText} bg="fill-surface-container" ink={jumpDelta > 0 ? "fill-income" : "fill-on-surface"} />
           </g>
         )}
-        {todayIdx >= 0 && (
+        {todayBox && (
           <g>
             <circle cx={g.x[todayIdx]} cy={g.y[todayIdx]} r={6} className="fill-primary stroke-surface-dim" strokeWidth={2.5} />
-            <Tag x={g.x[todayIdx]} y={g.y[todayIdx] + 12} text={`Hoje: ${formatBRL(values[todayIdx])}`} box="fill-on-primary-container" ink="fill-primary" />
+            <Tag box={todayBox} text={todayText} bg="fill-on-primary-container" ink="fill-primary" />
           </g>
         )}
-        {!flat && lowIdx !== todayIdx && (
+        {lowBox && (
           <g>
-            <circle cx={g.x[lowIdx]} cy={g.y[lowIdx]} r={6} className="fill-tertiary-container stroke-surface-dim" strokeWidth={2.5} />
-            <Tag x={g.x[lowIdx]} y={g.y[lowIdx] + 12} text={`${dm(points[lowIdx].date)} · Menor: ${formatBRL(values[lowIdx])}`} box="fill-error-container" ink="fill-on-error-container" />
+            <circle cx={g.x[lowIdx]} cy={g.y[lowIdx]} r={6} className={`${lowNeg ? "fill-error" : "fill-on-surface-variant"} stroke-surface-dim`} strokeWidth={2.5} />
+            <Tag box={lowBox} text={lowText} bg={lowNeg ? "fill-error-container" : "fill-surface-container-high"} ink={lowNeg ? "fill-on-error-container" : "fill-on-surface"} />
           </g>
         )}
 
         {active >= 0 && hover !== null && (
           <g>
-            <line x1={g.x[active]} x2={g.x[active]} y1={PAD.top - 12} y2={bottomY + 6} className="stroke-outline" strokeWidth={1} opacity={0.5} vectorEffect="non-scaling-stroke" />
+            <line x1={g.x[active]} x2={g.x[active]} y1={PAD.top - 12} y2={bottomY + 6} className="stroke-outline" strokeWidth={1} opacity={0.5} />
             <circle cx={g.x[active]} cy={g.y[active]} r={5} className="fill-on-surface stroke-surface-dim" strokeWidth={2} />
           </g>
         )}
-      </svg>
 
-      <div className="flex items-center justify-between px-4 pt-1 font-label-sm text-label-sm text-on-surface-variant">
-        {labelIdx.map((i) => {
-          const isToday = i === todayIdx;
-          const isLow = !flat && i === lowIdx && !isToday;
-          const isJump = !flat && i === jumpIdx && i !== lowIdx && !isToday;
+        {xLabels.map((l) => {
+          const isLowNeg = l.kind === "menor" && values[l.idx] < 0;
+          const ink = l.kind === "hoje" ? "fill-on-surface" : isLowNeg ? "fill-error" : l.kind === "salto" ? "fill-income" : "fill-on-surface-variant";
+          const bg = l.kind === "hoje" ? "fill-surface-container-high" : isLowNeg ? "fill-error-container/40" : null;
           return (
-            <span
-              key={i}
-              className={
-                isToday
-                  ? "rounded bg-surface-container-high px-2 py-0.5 font-bold text-on-surface"
-                  : isLow && values[i] < 0
-                    ? "rounded bg-error-container/40 px-2 py-0.5 font-bold text-error"
-                    : isJump
-                      ? "font-semibold text-primary"
-                      : ""
-              }
-            >
-              {short(points[i].date)}
-              {isToday ? " (Hoje)" : ""}
-            </span>
+            <g key={l.idx}>
+              {bg && <rect x={l.left} y={H - 22} width={l.w} height={20} rx={4} className={bg} />}
+              <text x={l.left + l.w / 2} y={H - 8} fontSize={FONT} fontWeight={bg || l.kind === "salto" ? 700 : 500} textAnchor="middle" className={ink}>
+                {l.text}
+              </text>
+            </g>
           );
         })}
-      </div>
+      </svg>
 
-      {activePoint && (
-        <figcaption className="mt-2 flex items-baseline justify-between px-1 font-body-sm text-body-sm">
+      {/* O valor de hoje já está na etiqueta; este quadro só aparece quando o dedo ou o mouse escolhe outro dia. */}
+      {hover !== null && activePoint && (
+        <figcaption className="pointer-events-none absolute -top-3 right-0 flex items-baseline gap-3 rounded-lg bg-surface-container-high px-3 py-1.5 font-body-sm text-body-sm">
           <span className="text-on-surface-variant">
             {formatDateBR(activePoint.date)} · {PHASE_LABEL[activePoint.phase]}
           </span>

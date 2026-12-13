@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { lancarAtrasada } from "./atrasada";
 
 // Depende do estado deixado por fatia1.spec.ts (mesma senha; conta Nubank com R$ 4.000,00;
 // salário lançado hoje). O Playwright roda os arquivos em ordem alfabética, com 1 worker.
@@ -25,31 +26,22 @@ async function entrar(page: Page) {
 
 const saldoTotal = (page: Page) => page.getByTestId("saldo-total");
 
-test("data futura sugere Previsto, e o usuário pode trocar", async ({ page }) => {
+test("a situação sai da data: despesa não pergunta, só a transferência escolhe", async ({ page }) => {
   await entrar(page);
   await page.goto("/lancamentos/novo");
-  await expect(page.getByLabel("Já paguei")).toBeChecked();
+  await expect(page.getByText("Situação", { exact: true })).toHaveCount(0);
 
+  await page.getByText("Transferência", { exact: true }).click();
+  await expect(page.getByText("Situação", { exact: true })).toBeVisible();
   await page.getByLabel("Data").fill(TOMORROW);
-  await expect(page.getByLabel("Vou pagar")).toBeChecked();
   await expect(page.getByText("ainda não muda o saldo atual")).toBeVisible();
-
-  await page.getByLabel("Já paguei").check({ force: true });
-  await page.getByLabel("Data").fill(offset(2));
-  await expect(page.getByLabel("Já paguei")).toBeChecked(); // escolha manual é respeitada
 });
 
 test("previstos não mudam o saldo atual, mas entram na projeção por dia", async ({ page }) => {
   await entrar(page);
 
   // atrasado: venceu ontem, ainda não pago
-  await page.goto("/lancamentos/novo");
-  await page.getByLabel("Valor").fill("50,00");
-  await page.getByLabel("Descrição").fill("Luz atrasada");
-  await page.getByLabel("Data").fill(YESTERDAY);
-  await page.getByLabel("Vou pagar").check({ force: true });
-  await page.getByRole("button", { name: "Adicionar lançamento" }).click();
-  await page.waitForURL(/lancamentos\?mes/);
+  await lancarAtrasada(page, "Luz atrasada", "50,00", YESTERDAY);
 
   // futuro: vence amanhã
   await page.goto("/lancamentos/novo");
@@ -79,8 +71,8 @@ test("previstos não mudam o saldo atual, mas entram na projeção por dia", asy
 
 test("efetivar um atrasado mantém a data e atualiza o saldo atual", async ({ page }) => {
   await entrar(page);
-  await page.goto("/lancamentos");
-  await page.getByRole("button", { name: "Efetivar Luz atrasada" }).click();
+  await page.goto("/lancamentos", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^(Pagar|Receber|Confirmar) Luz atrasada$/ }).click();
   await expect(page.locator("#hoje")).not.toContainText("Em atraso");
 
   await page.goto("/");
@@ -88,7 +80,6 @@ test("efetivar um atrasado mantém a data e atualiza o saldo atual", async ({ pa
 
   // A data original foi mantida: o lançamento continua em "ontem" no histórico do mês.
   await page.goto(`/lancamentos?mes=${YESTERDAY.slice(0, 7)}`);
-  await expect(page.locator("li", { hasText: "Luz atrasada" })).toContainText(
-    YESTERDAY.split("-").reverse().slice(0, 2).join("/"),
-  );
+  // O cabeçalho do dia traz a data ("12 de dez"); a linha não repete.
+  await expect(page.locator("section", { has: page.locator("li", { hasText: "Luz atrasada" }) })).toContainText(`${YESTERDAY.slice(8)} de`);
 });

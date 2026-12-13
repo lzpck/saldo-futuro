@@ -61,7 +61,7 @@ test("compra no cartão não muda o saldo; entra na fatura do ciclo certo", asyn
   await cartaoLink(page).click();
   await page.getByRole("link", { name: "+ Compra" }).click();
 
-  await expect(page.getByLabel("Conta")).toHaveValue(/\d+/);
+  await expect(page.getByLabel("Pago com")).toHaveValue(/\d+/);
   await page.getByLabel("Valor").fill("250,00");
   await page.getByLabel("Descrição").fill("Mercado cartão");
   await page.getByLabel("Categoria").selectOption({ label: "Mercado" });
@@ -89,7 +89,8 @@ test("o pagamento da fatura aparece previsto no vencimento, debitando a conta de
   await expect(pagamento).toBeVisible();
   await expect(pagamento).toContainText(/R\$\s250,00/);
   await expect(pagamento).toContainText(/Nubank\s*arrow_forward\s*Cartão teste/);
-  await expect(pagamento).toContainText(brDate(DUE).slice(0, 5));
+  // A data vem do cabeçalho do dia, não da linha.
+  await expect(page.locator("section", { has: pagamento })).toContainText(`${DUE.slice(8)} de`);
 });
 
 test("pagamento parcial abate a fatura e sai da conta", async ({ page }) => {
@@ -110,8 +111,8 @@ test("pagar o restante pelo botão da lista quita a fatura", async ({ page }) =>
   await page.goto(`/lancamentos?mes=${DUE.slice(0, 7)}`, { waitUntil: "networkidle" });
   await expect(faturaPrevista(page)).toContainText(/R\$\s150,00/); // só o que falta
   await expect(row(page, "Fatura Cartão teste")).toHaveCount(2); // 100,00 já pago + 150,00 previsto
-  await page.getByRole("button", { name: /Efetivar Fatura Cartão teste/ }).click();
-  await expect(page.getByRole("button", { name: /Efetivar Fatura Cartão teste/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^(Pagar|Receber|Confirmar) Fatura Cartão teste/ }).click();
+  await expect(page.getByRole("button", { name: /^(Pagar|Receber|Confirmar) Fatura Cartão teste/ })).toHaveCount(0);
 
   expect(await total(page)).toBe(before - 25_000);
 

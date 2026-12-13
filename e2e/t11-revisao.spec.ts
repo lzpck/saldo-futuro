@@ -20,7 +20,7 @@ async function entrar(page: Page) {
 
 async function compra(page: Page, descricao: string, valor: string, data: string) {
   await page.goto("/lancamentos/novo");
-  await page.getByLabel("Conta", { exact: true }).selectOption({ label: CARTAO });
+  await page.getByLabel("Pago com").selectOption({ label: CARTAO });
   await page.getByLabel("Valor").fill(valor);
   await page.getByLabel("Descrição").fill(descricao);
   await page.getByLabel("Data").fill(data);

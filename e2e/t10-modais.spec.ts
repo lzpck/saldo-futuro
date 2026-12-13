@@ -85,7 +85,7 @@ test("lançamento: novo em modal volta à lista de origem e a edição também a
   await entrar(page);
   await page.goto("/lancamentos");
   await page.waitForLoadState("networkidle"); // o clique antes da hidratação não abre o modal
-  await page.getByRole("link", { name: /Novo lançamento/ }).click();
+  await page.getByRole("link", { name: /Novo lançamento/ }).first().click();
 
   const modal = page.getByRole("dialog", { name: "Novo lançamento" });
   await expect(modal).toBeVisible();

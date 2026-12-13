@@ -42,7 +42,8 @@ test("busca ignora maiúsculas e acentos", async ({ page }) => {
   await buscar(page, "q=CAF%C3%89");
   await expect(linhas(page)).toHaveCount(2);
 
-  await buscar(page, "q=t06c");
+  // "Todos os meses" abre a lista plana com totais; sem isso a busca só estreita o mês aberto.
+  await buscar(page, "q=t06c&tudo=1");
   await expect(page.getByLabel("Totais da busca")).toContainText("R$ 5.000,00");
   await expect(page.getByLabel("Totais da busca")).toContainText("R$ 42,50");
   // Resultados da busca não mostram saldo por dia.
@@ -63,9 +64,73 @@ test("filtros isolados e combinados", async ({ page }) => {
   await buscar(page, `q=t06c&de=${HOJE}&ate=${HOJE}&tipo=despesa&situacao=efetivado`);
   await expect(linhas(page)).toHaveCount(2);
 
-  await buscar(page, "q=t06c&situacao=atrasado");
+  await buscar(page, "q=t06c&situacao=atrasado&tudo=1");
   await expect(linhas(page)).toHaveCount(0);
   await expect(page.getByText("Nenhum lançamento encontrado.")).toBeVisible();
+});
+
+test("o texto estreita o mês aberto, mostra o filtro aplicado e não solta os outros ao buscar", async ({ page }) => {
+  await entrar(page);
+  await buscar(page, "tipo=despesa");
+  await page.getByLabel("Buscar na descrição").fill("cafe");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  // Continua na visão do mês (com o seletor de mês) e o tipo escolhido antes sobrevive à busca.
+  await expect(page).toHaveURL(/tipo=despesa/);
+  await expect(page).toHaveURL(/q=cafe/);
+  await expect(page.getByRole("link", { name: "Mês anterior" })).toBeVisible();
+  await expect(page.getByLabel("Totais da busca")).toHaveCount(0);
+  await expect(linhas(page)).toHaveCount(2);
+  // Cada filtro aplicado aparece e sai com um toque.
+  await expect(page.getByRole("link", { name: "Remover filtro: Só despesas" })).toBeVisible();
+  await page.getByRole("link", { name: "Remover filtro: Busca “cafe”" }).click();
+  await expect(page).not.toHaveURL(/q=cafe/);
+  await expect(page).toHaveURL(/tipo=despesa/);
+});
+
+test("o filtro de conta lista também Benefício, e filtrar por ele mostra só os lançamentos dele", async ({ page }) => {
+  await entrar(page);
+  await page.goto("/contas/nova?tipo=beneficio");
+  await page.getByLabel("Nome").fill("Wiipo t06c");
+  await page.getByLabel("Saldo inicial").fill("500,00");
+  await page.getByRole("button", { name: /^Salvar/ }).click();
+  await page.waitForURL((u) => u.pathname === "/contas");
+
+  await page.goto("/lancamentos/novo");
+  await page.getByLabel("Pago com").selectOption({ label: "Wiipo t06c" });
+  await page.getByLabel("Valor").fill("45,00");
+  await page.getByLabel("Descrição").fill("Almoço wiipo t06c");
+  await page.getByLabel("Data").fill(HOJE);
+  await page.getByRole("button", { name: "Adicionar lançamento" }).click();
+  await page.waitForURL(/lancamentos\?/);
+
+  await page.goto("/lancamentos");
+  await page.waitForLoadState("networkidle"); // sem hidratar, o <details> pode fechar de novo
+  await page.getByText("Conta e categoria").click();
+  await page.getByRole("link", { name: "Wiipo t06c", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Remover filtro: Conta Wiipo t06c" })).toBeVisible();
+  await expect(page.locator("li", { hasText: "Almoço wiipo t06c" })).toHaveCount(1);
+  await expect(page.locator("li", { hasText: "Café t06c" })).toHaveCount(0);
+});
+
+test("filtrar por um cartão não quebra a tela: gráfico, fluxo e lista aparecem", async ({ page }) => {
+  await entrar(page);
+  await page.goto("/contas/nova?tipo=cartao");
+  await page.getByLabel("Nome").fill("Cartão t06c");
+  await page.getByLabel("Fecha no dia").fill("10");
+  await page.getByLabel("Vence no dia").fill("20");
+  await page.getByLabel("Paga a fatura com").selectOption({ label: "Nubank" });
+  await page.getByLabel("Limite").fill("1.000,00");
+  await page.getByRole("button", { name: "Salvar cartão" }).click();
+  await page.waitForURL((u) => u.pathname === "/contas");
+
+  await page.goto("/lancamentos");
+  await page.waitForLoadState("networkidle");
+  await page.getByText("Conta e categoria").click();
+  await page.getByRole("link", { name: "Cartão t06c", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Remover filtro: Conta Cartão t06c" })).toBeVisible();
+  await expect(page.getByLabel("Fluxo do mês")).toBeVisible();
+  await expect(page.locator("figure svg")).toBeVisible();
+  await expect(page.getByText(/Application error|Unhandled/)).toHaveCount(0);
 });
 
 test("período invertido é corrigido com aviso", async ({ page }) => {
@@ -94,8 +159,11 @@ test("categoria pai traz as subcategorias", async ({ page }) => {
   await page.waitForURL(/lancamentos\?/);
 
   await page.goto("/lancamentos");
-  // O filtro por categoria é o chip das mais usadas do mês (o painel de filtros avançados foi retirado).
+  // O filtro por categoria é o chip das mais usadas do mês, dentro de "Conta e categoria" (recolhido por padrão).
+  await page.waitForLoadState("networkidle"); // sem hidratar, o <details> pode fechar de novo
+  await page.getByText("Conta e categoria").click();
   await page.getByRole("link", { name: "Filha t06c", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Remover filtro: Categoria Filha t06c" })).toBeVisible();
   await expect(page.getByText("Gasto da filha t06c")).toBeVisible();
 });
 

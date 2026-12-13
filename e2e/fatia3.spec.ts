@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { lancarAtrasada } from "./atrasada";
 import { addMonthsClamped } from "../src/lib/recurrence";
 
 // Continua do estado deixado por fatia1 e fatia2: conta Nubank com saldo total R$ 3.950,00 e a
@@ -45,7 +46,7 @@ test("criar recorrência mensal: entra na projeção e no painel, sem mexer no s
   // (3.950 - 100 da Internet - 1.500).
   const dia = daySection(page, "Aluguel teste");
   await expect(dia).toContainText(/R\$\s2\.350,00/);
-  await expect(row(page, "Aluguel teste")).toContainText("↻");
+  await expect(row(page, "Aluguel teste")).toContainText("Recorrente");
 
   // No mês seguinte vem a próxima ocorrência (2.350 - 1.500).
   const proximo = addMonthsClamped(ALUGUEL, 1);
@@ -61,7 +62,7 @@ test("efetivar a ocorrência de hoje em diante: vira lançamento real e a próxi
   await page.goto(`/lancamentos?mes=${month(ALUGUEL)}`, { waitUntil: "networkidle" });
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === "POST"),
-    page.getByRole("button", { name: "Efetivar Aluguel teste" }).click(),
+    page.getByRole("button", { name: /^(Pagar|Receber|Confirmar) Aluguel teste$/ }).click(),
   ]);
   await page.goto("/");
   await expect(saldoTotal(page)).toHaveText(/R\$\s2\.450,00/);
@@ -198,13 +199,7 @@ test("antecipar as parcelas efetiva tudo hoje e muda o saldo atual", async ({ pa
 
 test("atrasadas aparecem no Resumo e são efetivadas pela lista de Lançamentos", async ({ page }) => {
   await entrar(page);
-  await page.goto("/lancamentos/novo");
-  await page.getByLabel("Valor", { exact: true }).fill("20,00");
-  await page.getByLabel("Descrição").fill("Boleto antigo");
-  await page.getByLabel("Data").fill(offset(-3));
-  await page.getByLabel("Vou pagar").check({ force: true });
-  await page.getByRole("button", { name: "Adicionar lançamento" }).click();
-  await page.waitForURL(/lancamentos\?mes/);
+  await lancarAtrasada(page, "Boleto antigo", "20,00", offset(-3));
 
   await page.goto("/");
   const proximos = page.locator("section", { hasText: "Vence em breve" });
@@ -212,6 +207,6 @@ test("atrasadas aparecem no Resumo e são efetivadas pela lista de Lançamentos"
   await expect(proximos).toContainText("Boleto antigo");
 
   await page.goto("/lancamentos", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Efetivar Boleto antigo" }).click();
+  await page.getByRole("button", { name: /^(Pagar|Receber|Confirmar) Boleto antigo$/ }).click();
   await expect(page.locator("#hoje")).not.toContainText("Em atraso");
 });

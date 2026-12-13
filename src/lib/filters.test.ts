@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   filterTransactions,
+  filtersToParams,
+  hasActiveFilters,
   isSearchMode,
   paginate,
   parseFilters,
@@ -64,12 +66,20 @@ describe("parseFilters", () => {
     expect([f.minCents, f.maxCents]).toEqual([1000, 5000]);
   });
 
-  it("previstos=0 desliga; modo busca com texto, período ou valor", () => {
+  it("previstos=0 desliga; modo busca com todos os meses, período ou valor (só o texto estreita o mês)", () => {
     expect(parseFilters({ previstos: "0" }).includePlanned).toBe(false);
-    expect(isSearchMode(parseFilters({ q: "café" }))).toBe(true);
+    expect(isSearchMode(parseFilters({ q: "café" }))).toBe(false);
+    expect(hasActiveFilters(parseFilters({ q: "café" }))).toBe(true);
+    expect(isSearchMode(parseFilters({ q: "café", tudo: "1" }))).toBe(true);
     expect(isSearchMode(parseFilters({ de: "2026-10-01" }))).toBe(true);
     expect(isSearchMode(parseFilters({ min: "1" }))).toBe(true);
     expect(isSearchMode(parseFilters({ tipo: "despesa", conta: "1" }))).toBe(false);
+  });
+
+  it("filtersToParams devolve o modo todos os meses e o texto", () => {
+    const p = filtersToParams(parseFilters({ tudo: "1", q: "café" }));
+    expect([p.get("tudo"), p.get("q")]).toEqual(["1", "café"]);
+    expect(filtersToParams(parseFilters({ q: "café" })).has("tudo")).toBe(false);
   });
 
   it("aceita parâmetro repetido pegando o primeiro", () => {
